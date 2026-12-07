@@ -29,6 +29,9 @@
 
 详见 [mandy-face-only/README.md](mandy-face-only/README.md)。
 
+![Mandy Face-Only In-Game Preview](docs/images/mandy-face-only-preview.jpg)
+*实机效果预览：仅将 Lucia 脸模与眼部替换为 Mandy，完整保留 Lucia 原版服装与发型 / In-game preview: Mandy's face & eyes on Lucia while keeping Lucia's stock outfit and hairstyle.*
+
 - **精准局部替换**：仅将主角 Lucia（`player_story000_00`）的头部/脸部模型（`0x66306975` / `0xBE9E02F9B14A6A52`）、眼部模型（`0x7C7874C4C84D6015`）及对应的脸部/眼部贴图替换为 Mandy（`cs_mandy`）。
 - **保留完整服装与发型**：主角仍是原版 Lucia，完整保留 100% 原版衣柜、服装搭配与发型，换装、换发型、过场动画与读档后脸模持续保持。
 - **存档安全 & 零本体改动**：不修改任何 RPF/NSFS 覆盖文件，不污染手动/自动存档；支持通过 `/data/mandy-face/config.txt` 实时开关或彻底卸载还原。

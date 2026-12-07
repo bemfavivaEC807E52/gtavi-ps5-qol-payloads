@@ -6,6 +6,9 @@
 
 仅替换 **GTA VI PS5 (`PPSA38500` `v01.002.001`)** 主角 Lucia（`player_story000_00`）的脸模、眼部模型及对应脸/眼贴图为 Mandy（`cs_mandy`），100% 保留 Lucia 原版服装、发型与存档完整性。
 
+![Mandy Face-Only In-Game Preview](../docs/images/mandy-face-only-preview.jpg)
+*实机效果预览 / In-game preview*
+
 ### 核心特性
 - **双路径覆盖**：同时处理全局衣柜 PSO（`Slot 0`）与流式 `#kit` 槽位（`KitMetaDataStore`）。
 - **轻量外科手术代码洞**：`src/cave_42deb0.S` 编译为 500 B 紧凑汇编写入 `0x08F6A980`，Hook 点 `0x0042DF66`（`sub_42DEB0`），独立 `.bss` 位于 `0x0E7C5600`；不触碰任何 RPF/NSFS 游戏文件。
