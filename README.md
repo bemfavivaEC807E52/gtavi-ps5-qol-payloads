@@ -1,0 +1,112 @@
+# GTA VI PS5 QoL Companion Payloads (`PPSA38500` `v01.002.001`)
+
+[![Release](https://img.shields.io/github/v/release/bemfavivaEC807E52/gtavi-ps5-qol-payloads)](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+> **中文** | **[English](#english)**
+
+适用于 PS5 版 **Grand Theft Auto VI（`PPSA38500` `v01.002.001`）** 的两款独立常驻伴随插件（`.elf` Payload），**不修改游戏本体文件、不破坏存档、支持实时还原**，可直接在 `elfldr`（`:9021`）或 Payload Manager 手动列表运行：
+
+1. **`mandy-face-only.elf` — 替换脸模（仅将 Lucia 脸模/眼部替换为 Mandy，保留 Lucia 完整衣柜与发型）**
+2. **`anywhere-outfit.elf` — 自由切换 v3.0.0（徒步离车随时随地切换后备箱套装与武器）**
+
+---
+
+## 直接下载 ELF / Direct ELF Downloads
+
+前往 **[GitHub Releases (v1.0.0)](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/tag/v1.0.0)** 直接下载已编译好的 `.elf` 文件：
+
+| Payload 文件 | 功能（中文 / English） | 大小 | SHA-256 | 直接下载 |
+| --- | --- | ---: | --- | --- |
+| `mandy-face-only.elf` | 仅替换脸模（Mandy Face-Only） | `154,624 B` | `75f33393d5c59f9141f35a9207ea62aa22e11ff29c32d768ba7f016b04eb1e2f` | [Download](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/download/v1.0.0/mandy-face-only.elf) |
+| `anywhere-outfit.elf` | 自由切换 v3.0.0：随时随地换装 + 换枪（Anywhere Outfits & Weapons） | `138,488 B` | `a600bcdd3ec935c50c81acb9345018c742b1e9dca68cdb40ee63fbf41d584f98` | [Download](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/download/v1.0.0/anywhere-outfit.elf) |
+
+---
+
+## 中文说明
+
+### 1. 替换脸模：`mandy-face-only.elf`
+
+详见 [mandy-face-only/README.md](mandy-face-only/README.md)。
+
+- **精准局部替换**：仅将主角 Lucia（`player_story000_00`）的头部/脸部模型（`0x66306975` / `0xBE9E02F9B14A6A52`）、眼部模型（`0x7C7874C4C84D6015`）及对应的脸部/眼部贴图替换为 Mandy（`cs_mandy`）。
+- **保留完整服装与发型**：主角仍是原版 Lucia，完整保留 100% 原版衣柜、服装搭配与发型，换装、换发型、过场动画与读档后脸模持续保持。
+- **存档安全 & 零本体改动**：不修改任何 RPF/NSFS 覆盖文件，不污染手动/自动存档；支持通过 `/data/mandy-face/config.txt` 实时开关或彻底卸载还原。
+- **兼容性**：使用独立代码洞 `0x08F6A980`（500 B）与独立 `.bss` `0x0E7C5600`，与 `VI-Patch`（`40 FPS` / `120 Hz`）和 `anywhere-outfit.elf` 零冲突共存。
+  - **注意**：启用本插件前，请先关闭其他“整人替换”（如 `Mandy replaces Lucia` / `Vicky replaces Lucia`），避免冲突。
+
+### 2. 自由切换（换装 + 换枪）：`anywhere-outfit.elf`（v3.0.0）
+
+详见 [anywhere-loadout/README.md](anywhere-loadout/README.md)。
+
+- **徒步离车自由换装**：远离个人载具时，按住 **`L1` → 物品 → 套装**，即可直接左右切换并穿上个人载具后备箱里已保存的全部套装。
+- **徒步离车自由换枪**：远离个人载具时，按住 **`L1`** 打开武器轮盘，选中手枪或长枪槽位按 **`L2` / `R2`**，即可直接调出并装备后备箱中存放的全部武器（同时保留原版 0.1× 慢动作、快捷物品栏、投掷物与普通车辆车内射击轮盘）。
+- **零 eboot 代码洞占用**：纯运行时脚本字节码修补（5 处经 OpenRage 0.2.0 校验的 `GameModes` VM 定点，共 24 字节），对 `eboot.bin` 零写入，与所有 eboot 金手指 / `VI-Patch` / `mandy-face-only.elf` 100% 无冲突。
+- **后台自动守护重载**：内置常驻守护线程（每 0.5 秒轻扫 `scrProgram` 注册表），当游戏读档、重生、切换主角或任务切换导致 `GameModes` 重新加载时，自动在 1 秒内补回。
+  - **首次生效提示**：如果游戏运行中途注入前你已经开过一次 `L1 → 物品` 轮盘，旧轮盘对象会被缓存，在暂停菜单中**随便读一次档**即可刷新生效（换枪功能无需读档立即生效）。
+
+### 快速安装与使用
+
+1. **方式 A：通过 `elfldr`（端口 `9021`）直接发送**
+   - 启动 GTA VI（`PPSA38500` `v01.002.001`）进入游戏前后均可。
+   - 使用任意 PS5 payload 发送工具（如 `nc`、Payload Sender 或仓库内的 Python 脚本）将 `mandy-face-only.elf` 和/或 `anywhere-outfit.elf` 发送至 `<PS5_IP>:9021`。
+   - 屏幕右上角会弹出 PS5 通知提示已生效。
+2. **方式 B：放入 Payload Manager 手动列表**
+   - 将 `.elf` 复制到 `/data/pldmgr/payloads/local/<目录>/` 并从 Payload Manager 手动启动即可（无需加入自动启动列表也可正常常驻运行）。
+3. **日志与一键还原**
+   - 替换脸模配置/日志：`/data/mandy-face/config.txt`、`/data/mandy-face/payload.log`（将 `enabled=0` 或 `unhook_and_exit=1` 写入配置，或运行 `mandy-face-only/scripts/rollback_mandy_face.py`）。
+   - 自由切换配置/日志：`/data/anywhere-outfit/config.txt`、`/data/anywhere-outfit/payload.log`（将 `revert=1` 写入配置，或运行 `anywhere-loadout/scripts/rollback_anywhere_outfit.py`）。
+
+---
+
+<a id="english"></a>
+
+## English
+
+Two standalone resident companion `.elf` payloads for **Grand Theft Auto VI (`PPSA38500`, `v01.002.001`)** on PS5 — **zero game-file modifications, save-safe, and cleanly reversible at runtime**:
+
+1. **`mandy-face-only.elf` — Mandy Face-Only Replacement** ([mandy-face-only/README.md](mandy-face-only/README.md))
+   - Replaces **only** Lucia's (`player_story000_00`) head/face mesh (`0x66306975` / `0xBE9E02F9B14A6A52`), eye mesh (`0x7C7874C4C84D6015`), and corresponding face/eye textures with Mandy's (`cs_mandy`) across both the global wardrobe PSO (`Slot 0`) and streamed `#kit` slots (`KitMetaDataStore`).
+   - Preserves **100% of Lucia's stock wardrobe and hairstyles**, persists across outfit/hairstyle changes, cutscenes, and save reloads, and leaves saves completely uncorrupted.
+   - Uses dedicated code cave `0x08F6A980` (`500 B`) and `.bss` `0x0E7C5600`; disable full-character swaps (e.g., `Mandy replaces Lucia` / `Vicky replaces Lucia`) before enabling.
+
+2. **`anywhere-outfit.elf` — Anywhere Outfit & Weapon Swap v3.0.0** ([anywhere-loadout/README.md](anywhere-loadout/README.md))
+   - **On-foot Trunk Outfits**: Away from your personal vehicle, open **`L1` → Items → Outfits** to cycle and equip all stored trunk outfits.
+   - **On-foot Trunk Weapons**: Away from your personal vehicle, open **`L1`** Weapon Wheel and press **`L2` / `R2`** on sidearm/longarm slots to cycle and equip any weapon stored in your personal vehicle trunk (retains 0.1× slow-mo, quick-select items, throwables, and stock drive-by wheel in normal/stolen vehicles).
+   - **Zero `eboot.bin` cave footprint**: Pure runtime RageVM bytecode patch (5 OpenRage-verified sites in `GameModes`, 24 bytes total), 100% conflict-free with eboot patches, `VI-Patch`, and `mandy-face-only.elf`.
+   - **Resident reload watcher**: Polls the `scrProgram` registry every 500 ms and automatically re-applies all 5 sites within ~1 second whenever `GameModes` reloads (save load, respawn, character switch, mission transition).
+   - *First-use note*: If you already opened `L1 → Items` before injecting mid-session, load any save once so the cached on-foot wheel instance is recreated (weapon swapping works immediately without reloading).
+
+### Quick Usage
+
+1. Launch **GTA VI (`PPSA38500` `v01.002.001`)** on PS5.
+2. Send `mandy-face-only.elf` and/or `anywhere-outfit.elf` to your console's `elfldr` (`<PS5_IP>:9021`), or launch them manually from Payload Manager.
+3. Wait for the PS5 system notification confirming activation.
+4. **Live Disable / Revert**:
+   - Mandy Face-Only: edit `/data/mandy-face/config.txt` (`enabled=0` or `unhook_and_exit=1`), or run `python mandy-face-only/scripts/rollback_mandy_face.py --host <PS5_IP>`.
+   - Anywhere Outfits & Weapons: edit `/data/anywhere-outfit/config.txt` (`revert=1`), or run `python anywhere-loadout/scripts/rollback_anywhere_outfit.py --host <PS5_IP>`.
+
+---
+
+## Building from Source / 从源码编译
+
+### Toolchain & Test Tools / 开发与测试工具
+
+- **Compilers & Linkers**: MSYS2 `clang64` (`clang`, `lld`, `llvm-objcopy`, `llvm-objdump`) + [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) (`prospero-clang`, `prospero-lld`).
+- **Offline Verification Tools**: Python 3 verification scripts, Clang native x86-64 harness (for `cave_42deb0.S`), and OpenRage 0.2.0 (`openrage-cli script check` & `script compiled --disasm-function` for RageVM bytecode integrity).
+
+```powershell
+# Set toolchain environment variables (adjust to your local paths)
+$env:MSYS_BASH = "C:\msys64\usr\bin\bash.exe"
+$env:PS5_PAYLOAD_SDK = "/c/path/to/ps5-payload-sdk"
+
+# Build Mandy Face-Only
+pwsh -NoProfile -File .\mandy-face-only\build.ps1
+
+# Build Anywhere Outfits & Weapons (v3.0.0)
+pwsh -NoProfile -File .\anywhere-loadout\build.ps1
+```
+
+## License
+
+Released under the [MIT License](LICENSE). This repository contains only original C/assembly patcher source code, build scripts, and documentation; no proprietary game files or assets are included.

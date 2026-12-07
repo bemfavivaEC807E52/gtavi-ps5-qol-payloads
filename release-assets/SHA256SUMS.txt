@@ -1,0 +1,2 @@
+75f33393d5c59f9141f35a9207ea62aa22e11ff29c32d768ba7f016b04eb1e2f  mandy-face-only.elf
+a600bcdd3ec935c50c81acb9345018c742b1e9dca68cdb40ee63fbf41d584f98  anywhere-outfit.elf

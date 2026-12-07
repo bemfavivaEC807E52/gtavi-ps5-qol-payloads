@@ -1,0 +1,11 @@
+# Build outputs & local backups
+**/build/
+**/backups/
+*.o
+*.bin
+*.elf
+*.disasm.txt
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
