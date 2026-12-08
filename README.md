@@ -5,21 +5,23 @@
 
 > **中文** | **[English](#english)**
 
-适用于 PS5 版 **Grand Theft Auto VI（`PPSA38500` `v01.002.001`）** 的两款独立常驻伴随插件（`.elf` Payload），**不修改游戏本体文件、不破坏存档、支持实时还原**，可直接在 `elfldr`（`:9021`）或 Payload Manager 手动列表运行：
+适用于 PS5 版 **Grand Theft Auto VI（`PPSA38500` `v01.002.001`）** 的独立常驻伴随插件（`.elf` Payload）与轻量运行时金手指补丁（JSON），**不修改游戏本体文件、不破坏存档、支持实时还原**：
 
 1. **`mandy-face-only.elf` — 替换脸模（仅将 Lucia 脸模/眼部替换为 Mandy，保留 Lucia 完整衣柜与发型）**
 2. **`anywhere-outfit.elf` — 自由切换 v3.0.0（徒步离车随时随地切换后备箱套装与武器）**
+3. **`PPSA38500_01.002.001_easy-gun-dismember.json` — 枪械轻松断肢/爆头（常规实弹枪械稳定触发对应部位断肢与爆头）**
 
 ---
 
-## 直接下载 ELF / Direct ELF Downloads
+## 直接下载 / Direct Downloads
 
-前往 **[GitHub Releases (v1.0.0)](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/tag/v1.0.0)** 直接下载已编译好的 `.elf` 文件：
+前往 **[GitHub Releases (v1.0.0)](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/tag/v1.0.0)** 下载已编译的 `.elf` 文件，或直接下载仓库内独立金手指 JSON：
 
-| Payload 文件 | 功能（中文 / English） | 大小 | SHA-256 | 直接下载 |
-| --- | --- | ---: | --- | --- |
-| `mandy-face-only.elf` | 仅替换脸模（Mandy Face-Only） | `154,624 B` | `75f33393d5c59f9141f35a9207ea62aa22e11ff29c32d768ba7f016b04eb1e2f` | [Download](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/download/v1.0.0/mandy-face-only.elf) |
-| `anywhere-outfit.elf` | 自由切换 v3.0.0：随时随地换装 + 换枪（Anywhere Outfits & Weapons） | `138,488 B` | `a600bcdd3ec935c50c81acb9345018c742b1e9dca68cdb40ee63fbf41d584f98` | [Download](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/download/v1.0.0/anywhere-outfit.elf) |
+| 文件 | 类型 | 功能（中文 / English） | 大小 | SHA-256 | 直接下载 |
+| --- | --- | --- | ---: | --- | --- |
+| `mandy-face-only.elf` | ELF Payload | 仅替换脸模（Mandy Face-Only） | `154,624 B` | `75f33393d5c59f9141f35a9207ea62aa22e11ff29c32d768ba7f016b04eb1e2f` | [Download](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/download/v1.0.0/mandy-face-only.elf) |
+| `anywhere-outfit.elf` | ELF Payload | 自由切换 v3.0.0：随时随地换装 + 换枪（Anywhere Outfits & Weapons） | `138,488 B` | `a600bcdd3ec935c50c81acb9345018c742b1e9dca68cdb40ee63fbf41d584f98` | [Download](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/download/v1.0.0/anywhere-outfit.elf) |
+| `PPSA38500_01.002.001_easy-gun-dismember.json` | Cheat JSON | 枪械轻松断肢/爆头（Easy Gun Dismemberment & Headshot） | `2,109 B` | `444a96dc6a32402213051f49f91f801b628caf8e305f698fa3caa401c672eead` | [Download](https://raw.githubusercontent.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/main/easy-gun-dismember/cheats/PPSA38500_01.002.001_easy-gun-dismember.json) |
 
 ---
 
@@ -48,17 +50,25 @@
 - **后台自动守护重载**：内置常驻守护线程（每 0.5 秒轻扫 `scrProgram` 注册表），当游戏读档、重生、切换主角或任务切换导致 `GameModes` 重新加载时，自动在 1 秒内补回。
   - **首次生效提示**：如果游戏运行中途注入前你已经开过一次 `L1 → 物品` 轮盘，旧轮盘对象会被缓存，在暂停菜单中**随便读一次档**即可刷新生效（换枪功能无需读档立即生效）。
 
+### 3. 枪械轻松断肢/爆头：`PPSA38500_01.002.001_easy-gun-dismember.json`
+
+详见 [easy-gun-dismember/README.md](easy-gun-dismember/README.md)。
+
+- **常规枪械稳定断肢与爆头**：在核心断肢函数 `sub_50F1F10` 中精准放行距离/概率拒判（`0x050F36D2`）与四肢掩码剥离（`0x050F3ACA`），让手枪、冲锋枪、步枪、霰弹枪、狙击枪在击杀或补枪时都能稳定触发对应部位断肢与爆头（严格保留打哪断哪，不打腿误爆头）。
+- **严格安全隔离**：通过 `helper_qualify`（`0x08F6AE70`）仅放行本地玩家使用致命实弹（`0x01072FF0` 分类 `4 / 6`）攻击非受保护 NPC；空手拳击、枪托敲击、电击枪、橡皮弹、载具撞击、主角与剧情受保护角色（`0x00011560`）以及上游致死/骨架安全门槛全部保持原版逻辑。
+- **零 `.bss` 占用 & 严格 XOM 安全**：共 6 处写入（235 B），经 **Unicorn 严格 XOM 40/40 场景仿真（60/60 指令全覆盖）**与 PS5 实机验证；与 `mandy-face-only.elf`、`anywhere-outfit.elf` 及全部默认开启的 `VI-Patch` 补丁零冲突（代码洞位于默认关闭的 `VI-Patch` `Custom radio` 槽位，需保持 `Custom radio=0`）。
+
 ### 快速安装与使用
 
-1. **方式 A：通过 `elfldr`（端口 `9021`）直接发送**
-   - 启动 GTA VI（`PPSA38500` `v01.002.001`）进入游戏前后均可。
-   - 使用任意 PS5 payload 发送工具（如 `nc`、Payload Sender 或仓库内的 Python 脚本）将 `mandy-face-only.elf` 和/或 `anywhere-outfit.elf` 发送至 `<PS5_IP>:9021`。
-   - 屏幕右上角会弹出 PS5 通知提示已生效。
-2. **方式 B：放入 Payload Manager 手动列表**
-   - 将 `.elf` 复制到 `/data/pldmgr/payloads/local/<目录>/` 并从 Payload Manager 手动启动即可（无需加入自动启动列表也可正常常驻运行）。
+1. **`.elf` 伴随插件（`mandy-face-only.elf` / `anywhere-outfit.elf`）**：
+   - **方式 A**：启动 GTA VI（`PPSA38500` `v01.002.001`）后，使用 `elfldr`（`<PS5_IP>:9021`）发送 `.elf`，屏幕右上角弹出通知即生效。
+   - **方式 B**：复制到 `/data/pldmgr/payloads/local/<目录>/` 并从 Payload Manager 手动启动。
+2. **金手指 JSON（`PPSA38500_01.002.001_easy-gun-dismember.json`）**：
+   - 直接放入 `/data/ps5upload/cheats/json/`（或运行 `python easy-gun-dismember/scripts/merge_cheat_json.py push-standalone --host <PS5_IP>`），也可使用 `merge-local` 命令无冲突追加到你现有的 `PPSA38500` 金手指清单，在游戏内金手指菜单实时勾选/取消。
 3. **日志与一键还原**
    - 替换脸模配置/日志：`/data/mandy-face/config.txt`、`/data/mandy-face/payload.log`（将 `enabled=0` 或 `unhook_and_exit=1` 写入配置，或运行 `mandy-face-only/scripts/rollback_mandy_face.py`）。
    - 自由切换配置/日志：`/data/anywhere-outfit/config.txt`、`/data/anywhere-outfit/payload.log`（将 `revert=1` 写入配置，或运行 `anywhere-loadout/scripts/rollback_anywhere_outfit.py`）。
+   - 枪械轻松断肢/爆头：在金手指菜单取消勾选即可立即恢复原版字节；合并到本地清单时可使用 `merge_cheat_json.py merge-local <file> --remove` 干净移除。
 
 ---
 
@@ -66,7 +76,7 @@
 
 ## English
 
-Two standalone resident companion `.elf` payloads for **Grand Theft Auto VI (`PPSA38500`, `v01.002.001`)** on PS5 — **zero game-file modifications, save-safe, and cleanly reversible at runtime**:
+Standalone resident companion `.elf` payloads and lightweight runtime cheat patches for **Grand Theft Auto VI (`PPSA38500`, `v01.002.001`)** on PS5 — **zero game-file modifications, save-safe, and cleanly reversible at runtime**:
 
 1. **`mandy-face-only.elf` — Mandy Face-Only Replacement** ([mandy-face-only/README.md](mandy-face-only/README.md))
    - Replaces **only** Lucia's (`player_story000_00`) head/face mesh (`0x66306975` / `0xBE9E02F9B14A6A52`), eye mesh (`0x7C7874C4C84D6015`), and corresponding face/eye textures with Mandy's (`cs_mandy`) across both the global wardrobe PSO (`Slot 0`) and streamed `#kit` slots (`KitMetaDataStore`).
@@ -80,14 +90,20 @@ Two standalone resident companion `.elf` payloads for **Grand Theft Auto VI (`PP
    - **Resident reload watcher**: Polls the `scrProgram` registry every 500 ms and automatically re-applies all 5 sites within ~1 second whenever `GameModes` reloads (save load, respawn, character switch, mission transition).
    - *First-use note*: If you already opened `L1 → Items` before injecting mid-session, load any save once so the cached on-foot wheel instance is recreated (weapon swapping works immediately without reloading).
 
+3. **`PPSA38500_01.002.001_easy-gun-dismember.json` — Easy Gun Dismemberment & Headshot** ([easy-gun-dismember/README.md](easy-gun-dismember/README.md))
+   - Hooks `sub_50F1F10` at `0x050F36D2` (distance/probability rejection) and `0x050F3ACA` (weapon limb-mask stripping) via a 220-byte XOM-safe `.text` cave (`0x08F6AE70..0x08F6AF6B`, zero `.bss`), allowing regular lethal firearms (pistols, SMGs, rifles, shotguns, snipers) to reliably dismember matching limbs and burst heads.
+   - Strictly scoped to local-player lethal bullet hits (`fn_GetAmmoDamageType` classes `4` & `6`) against non-protected NPCs (`fn_GetProtectedPedInfo`), keeping melee, pistol-whips, stun guns, non-lethal ammo, vehicle impacts, the local player, and story-protected NPCs 100% stock.
+   - Verified with 40/40 Unicorn strict-XOM emulation scenarios (60/60 cave instructions covered) and PS5 hardware testing; keep `VI-Patch` `Custom radio=0`.
+
 ### Quick Usage
 
 1. Launch **GTA VI (`PPSA38500` `v01.002.001`)** on PS5.
-2. Send `mandy-face-only.elf` and/or `anywhere-outfit.elf` to your console's `elfldr` (`<PS5_IP>:9021`), or launch them manually from Payload Manager.
-3. Wait for the PS5 system notification confirming activation.
+2. For `.elf` payloads, send `mandy-face-only.elf` and/or `anywhere-outfit.elf` to `<PS5_IP>:9021` (`elfldr`), or launch them manually from Payload Manager.
+3. For Easy Gun Dismemberment & Headshot, drop `easy-gun-dismember/cheats/PPSA38500_01.002.001_easy-gun-dismember.json` into `/data/ps5upload/cheats/json/` (or run `python easy-gun-dismember/scripts/merge_cheat_json.py push-standalone --host <PS5_IP>`) and toggle it in your cheat menu.
 4. **Live Disable / Revert**:
    - Mandy Face-Only: edit `/data/mandy-face/config.txt` (`enabled=0` or `unhook_and_exit=1`), or run `python mandy-face-only/scripts/rollback_mandy_face.py --host <PS5_IP>`.
    - Anywhere Outfits & Weapons: edit `/data/anywhere-outfit/config.txt` (`revert=1`), or run `python anywhere-loadout/scripts/rollback_anywhere_outfit.py --host <PS5_IP>`.
+   - Easy Gun Dismemberment & Headshot: uncheck the toggle in the cheat menu to restore all 235 bytes to stock immediately.
 
 ---
 
@@ -96,7 +112,7 @@ Two standalone resident companion `.elf` payloads for **Grand Theft Auto VI (`PP
 ### Toolchain & Test Tools / 开发与测试工具
 
 - **Compilers & Linkers**: MSYS2 `clang64` (`clang`, `lld`, `llvm-objcopy`, `llvm-objdump`) + [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) (`prospero-clang`, `prospero-lld`).
-- **Offline Verification Tools**: Python 3 verification scripts, Clang native x86-64 harness (for `cave_42deb0.S`), and OpenRage 0.2.0 (`openrage-cli script check` & `script compiled --disasm-function` for RageVM bytecode integrity).
+- **Offline Verification Tools**: Python 3 verification scripts, Unicorn 2.x + Capstone (strict XOM emulation & 100% instruction coverage for `easy_gun_dismember.S`), Clang native x86-64 harness (for `cave_42deb0.S`), and OpenRage 0.2.0 (`openrage-cli script check` & `script compiled --disasm-function` for RageVM bytecode integrity).
 
 ```powershell
 # Set toolchain environment variables (adjust to your local paths)
@@ -108,6 +124,9 @@ pwsh -NoProfile -File .\mandy-face-only\build.ps1
 
 # Build Anywhere Outfits & Weapons (v3.0.0)
 pwsh -NoProfile -File .\anywhere-loadout\build.ps1
+
+# Assemble & verify Easy Gun Dismemberment & Headshot cheat JSON
+pwsh -NoProfile -File .\easy-gun-dismember\build.ps1
 ```
 
 ## License
