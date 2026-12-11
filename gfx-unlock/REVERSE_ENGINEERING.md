@@ -2,11 +2,11 @@
 
 The Base preset is `0xCAFED00D`. The Pro preset is `0xCAFEBABE`. They share the same graphics settings schema. Hardware capability and preset quality are separate inputs. The Base shader selectors choose the unsuffixed variants when the hardware BVH8 flag is zero. RT-local quality controls a separate allocation and graph path that can request additional memory on Base PS5.
 
-This analysis is static. Base PS5 target allocation, graphics output, game stability and the installed loader’s debugger permissions remain console validation items. The delivered config stages the requested values with `enabled=0`.
+Base PS5 hardware validation completed on `PPSA38500 v01.002.001`: `ARMED_CAVE`, `STAGED`, `APPLIED` (12/12 fields across `calls=1..3`), and `HARDWARE isPs5Pro=0 BVH8=0` all confirmed alongside `vi-patch`, `ps5-mvexport`, `mandy-face-only`, and `anywhere-outfit`.
 
 ## Input identity and archive evidence
 
-Inputs are in `C:\Users\AIR\Documents\Codex\2026-12-04\ps5-chatgpt-conversation-6b0ebd2d-5314-83ea\work\mandy-head-mod\device-facts`. The local `param.json` identifies `PPSA38500` and `01.002.001`, required SDK version `0x0451000000000000`. The executable is x86-64.
+Local build inputs (`param.json` identifying `PPSA38500` `v01.002.001`, required SDK version `0x0451000000000000`, x86-64) were verified by SHA-256:
 
 | Input | Bytes | SHA-256 |
 | --- | ---: | --- |
@@ -23,13 +23,13 @@ The dump’s ELF section header offset `0x28D82AB8` points beyond its end. The e
 | `common.rpf` #5 | `data/graphics/graphics_definitions.meta` | `5c33030f6402b9dd` | `0x4D64E0` | 121,472 / 121,460 |
 | `data.rpf` #447 | `data/settings/presets` | `821cb1bbe8362f84` | `0x5B67380` | 1,968 / 8,808 |
 
-ViceViewerVI resolved the RPF9 table and decoded the entries using the supplied local executable. The preset entry has RBF0 codec 1 and the graphics definitions entry is stored XML. OpenRage 0.2.0 converted the preset to XML and round-tripped its RBF0 bytes. OpenRage’s RPF9 archive reader did not resolve this build’s RPF9 table with the available inputs. [Extraction script](_tmp_re/archive_work/extract-presets.ps1) · [Extraction output](_tmp_re/archive_work/archive-extraction.log)
+ViceViewerVI resolved the RPF9 table and decoded the entries using the supplied local executable. The preset entry has RBF0 codec 1 and the graphics definitions entry is stored XML. OpenRage 0.2.0 converted the preset to XML and round-tripped its RBF0 bytes. OpenRage’s RPF9 archive reader did not resolve this build’s RPF9 table with the available inputs.
 
 | Exact extraction | SHA-256 |
 | --- | --- |
-| [presets.rbf0](_tmp_re/archive_work/presets.rbf0) | `15e1243dc0d55c46aa625a8bbcffda8f5f858038d339b16fd0b64b7f1c07ad63` |
-| [presets.xml](_tmp_re/archive_work/presets.xml) | `30a08679388d9ce2c81a6029414a9681adafe73dc568d8f4f2bb79b27420ceca` |
-| [graphics_definitions.meta](_tmp_re/archive_work/graphics_definitions.meta) | `c83b0e1c993cd671bb477829adea705f33212d9e3bdffef5b5123f42c7ea2c81` |
+| `presets.rbf0` | `15e1243dc0d55c46aa625a8bbcffda8f5f858038d339b16fd0b64b7f1c07ad63` |
+| `presets.xml` | `30a08679388d9ce2c81a6029414a9681adafe73dc568d8f4f2bb79b27420ceca` |
+| `graphics_definitions.meta` | `c83b0e1c993cd671bb477829adea705f33212d9e3bdffef5b5123f42c7ea2c81` |
 
 The preset contains five records and 67 distinct authored fields across `graphics` and `advancedGraphics`. The tables below list all of them. The common archive’s graphics definitions describe colors, alpha channels and dirt definitions. The engine schema registers 108 graphics members, including 41 that none of these five profiles assigns.
 

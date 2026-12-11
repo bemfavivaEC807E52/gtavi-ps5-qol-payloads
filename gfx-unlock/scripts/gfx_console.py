@@ -25,7 +25,7 @@ LOG_PREV = f"{DATA_DIR}/payload.prev.log"
 PID_NAME = "daemon.pid"
 BACKPORTS = "/data/homebrew/backports"
 TITLE_ID = "PPSA38500"
-DEFAULT_HOST = "192.168.137.220"
+DEFAULT_HOST = "192.168.1.100"
 MAX_TEXT_BYTES = 512 * 1024
 BACKUP_NAME = "config.txt.before"
 EVENT = re.compile(rb"(?:^|[ \t])GFX_UNLOCK (READY|DISABLED|EXIT COMPLETE) token=([0-9a-f]{32})[ \t\r]*$", re.M)

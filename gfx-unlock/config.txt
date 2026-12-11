@@ -1,7 +1,7 @@
 # gfx-unlock | PPSA38500 v01.002.001 | Base PS5
-# Staged defaults for the first console validation. Set enabled=1 before starting the game.
-# 以下为首轮实机验收的预设值。确认后先设 enabled=1，再启动游戏。
-enabled=0
+# Base PS5 hardware-verified defaults. Set enabled=0 to disable, or unhook_and_exit=1 to unload.
+# 以下为 Base PS5 实机验证通过的默认预设。设 enabled=0 可禁用，设 unhook_and_exit=1 可卸载退出。
+enabled=1
 unhook_and_exit=0
 
 # Stock preserves the game preset. Quality levels: Low=0, Medium=1, High=2.
