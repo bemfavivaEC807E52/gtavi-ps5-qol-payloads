@@ -1,0 +1,29 @@
+# gfx-unlock | PPSA38500 v01.002.001 | Base PS5
+# Staged defaults for the first console validation. Set enabled=1 before starting the game.
+# 以下为首轮实机验收的预设值。确认后先设 enabled=1，再启动游戏。
+enabled=0
+unhook_and_exit=0
+
+# Stock preserves the game preset. Quality levels: Low=0, Medium=1, High=2.
+# Stock 保留游戏预设。画质档位：Low=0、Medium=1、High=2。
+ReflectionQuality=Medium
+GlobalIlluminationQuality=High
+AlphaShadowQuality=High
+
+# High is accepted for these four fields. GPU cost is pending measurement on Base PS5.
+# 以下四项可设置 High；基础版 PS5 上的 GPU 开销仍待实测。
+POMQuality=Stock
+LightingQuality=Stock
+AmbientLightingQuality=Stock
+GrassShadows=Stock
+
+# RT local and directional: 0=Off, 1=Medium, 2=High. LOD lights: 0=Off, 1=On.
+# 光追局部与方向阴影：0=关、1=中、2=高。LOD 光源阴影：0=关、1=开。
+RayTracedLocalShadows=High
+RayTracedDirectionalShadows=0
+RayTracedLODLightShadows=0
+
+# Base raster presets are High. Each override is independent.
+# 基础版光栅阴影默认为 High。两项独立配置。
+DirectionalShadowQuality=Stock
+LocalShadowQuality=Stock

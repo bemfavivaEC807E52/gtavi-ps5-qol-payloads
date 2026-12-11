@@ -1,0 +1,13 @@
+/* Config key, RAGE field hash, class-relative offset, stage offset, width, stock value, kind. */
+FIELD(ReflectionQuality,          0xe8ed5f16, 0x060, 0x480, 4, 0, QUALITY)
+FIELD(GlobalIlluminationQuality,  0x088b16fa, 0x044, 0x464, 4, 1, QUALITY)
+FIELD(AlphaShadowQuality,         0x007db903, 0x0b8, 0x558, 4, 1, QUALITY)
+FIELD(POMQuality,                 0xaa0a86f2, 0x0a0, 0x540, 4, 1, QUALITY)
+FIELD(LightingQuality,            0xa783e57d, 0x050, 0x470, 4, 1, QUALITY)
+FIELD(AmbientLightingQuality,     0x1d63b691, 0x030, 0x450, 4, 1, QUALITY)
+FIELD(GrassShadows,               0x6dd58bc1, 0x0c0, 0x560, 4, 1, QUALITY)
+FIELD(RayTracedLocalShadows,      0xdbfcd010, 0x0a8, 0x548, 4, 0, RT_QUALITY)
+FIELD(RayTracedDirectionalShadows,0x8705a3e2, 0x0a4, 0x544, 4, 0, RT_QUALITY)
+FIELD(RayTracedLODLightShadows,   0x513d0a6c, 0x0ac, 0x54c, 1, 0, BOOLEAN)
+FIELD(DirectionalShadowQuality,  0x2aced5f9, 0x03c, 0x45c, 4, 2, QUALITY)
+FIELD(LocalShadowQuality,        0x82fba7f0, 0x054, 0x474, 4, 2, QUALITY)
