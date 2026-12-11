@@ -7,7 +7,7 @@ import argparse
 from hashlib import sha256
 from pathlib import Path
 import re
-from struct import iter_unpack, unpack_from
+from struct import iter_unpack, pack, unpack_from
 import sys
 from xml.etree import ElementTree as ET
 
@@ -40,6 +40,10 @@ class VerificationError(ValueError):
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise VerificationError(message)
+
+
+def ranges_overlap(a_start: int, a_end: int, b_start: int, b_end: int) -> bool:
+    return a_start < b_end and b_start < a_end
 
 
 class Elf:
@@ -104,35 +108,79 @@ def show(insn) -> None:
     print(f"  {insn.address:08x}  {insn.bytes.hex():<28} {insn.mnemonic:<8} {insn.op_str}")
 
 
-def verify_code(eboot: Elf, dis, x86, layout: str, patches_xml: Path, occupied_map: Path) -> dict[str, int]:
-    c = {name: int(raw, 16) for name, raw in re.findall(r"^#define\s+(\w+)\s+(0x[\da-f]+)u$", layout, re.M)}
+def verify_code(eboot: Elf, payload: Elf, dis, x86, layout: str, patches_xml: Path,
+                occupied_map: Path, cave_bin: Path | None) -> dict[str, int]:
+    c = {name: int(raw, 0) for name, raw in re.findall(r"^#define\s+(\w+)\s+(0x[\da-f]+|\d+)u?$", layout, re.M)}
     signatures = {}
     for address, binary in re.findall(r"SIGNATURE\((0x[\da-f]+),\s*([0-9a-fx,]+)\)", layout):
         signatures[int(address, 16)] = bytes(int(b, 16) for b in binary.split(","))
-    require(len(signatures) == 6, "Expected six raw code signatures")
+    require(len(signatures) == 7, f"Expected seven raw code signatures, got {len(signatures)}")
     for rva, raw in signatures.items():
         require(eboot.read(rva, len(raw)) == raw, f"Code signature at 0x{rva:08x} differs")
         decoded = list(dis.disasm(raw, rva))
         require(sum(insn.size for insn in decoded) == len(raw), f"Partial instruction at 0x{rva:08x}")
-        for insn in decoded:
-            show(insn)
 
-    site = c["APPLY_CALL_RVA"]
-    original = disassemble(dis, eboot, site)[0]
-    require(original.mnemonic == "call" and original.operands[0].imm == c["APPLY_CALLEE_RVA"] and
-            original.bytes[0] == c["ORIGINAL_OPCODE"], "Wrong initial settings call")
-    trap = list(dis.disasm(bytes([c["BREAKPOINT_BYTE"]]), site))
-    require(len(trap) == 1 and trap[0].mnemonic == "int3", "Expected a one-byte debugger trap")
-    print(f"Temporary executable write at RVA 0x{site:08x}")
-    show(trap[0])
-    print("Restored instruction before continuing")
-    show(original)
-    require(max(v + mem for _, _, _, v, _, _, mem, _ in eboot.loads) == c["IMAGE_LAST_RVA"],
-            "Stack write fence does not follow the image")
+    hook = c["APPLY_HOOK_RVA"]
+    reentry = c["APPLY_REENTRY_RVA"]
+    cave = c["CAVE_RVA"]
+    cave_max = c["CAVE_MAX_SIZE"]
+    bss = c["BSS_RVA"]
+    bss_size = c["BSS_SIZE"]
+    require(hook % 8 == 0, "APPLY_HOOK_RVA must be 8-byte aligned for atomic qword write")
+    require(cave % 16 == 0 and bss % 16 == 0, "CAVE_RVA and BSS_RVA must be 16-byte aligned")
+
+    orig_prologue = disassemble(dis, eboot, hook, 4)
+    require([f"{i.mnemonic} {i.op_str}".strip() for i in orig_prologue] == [
+        "push rbp", "mov rbp, rsp", "push r15", "push r14"
+    ], "Unexpected prologue at APPLY_HOOK_RVA")
+    require(orig_prologue[2].address + orig_prologue[2].size == reentry, "APPLY_REENTRY_RVA mismatch")
+
+    rel = cave - (hook + 5)
+    require(-0x80000000 <= rel <= 0x7FFFFFFF, "Hook jump out of rel32 range")
+    patch8 = b"\xE9" + pack("<i", rel) + b"\x90\x41\x56"
+    patch_insns = list(dis.disasm(patch8, hook))
+    require(len(patch_insns) == 3 and patch_insns[0].mnemonic == "jmp" and
+            patch_insns[0].operands[0].imm == cave and patch_insns[1].mnemonic == "nop" and
+            patch_insns[2].mnemonic == "push" and patch_insns[2].op_str == "r14",
+            "Hook patch bytes do not decode cleanly")
+    print(f"Hook site RVA 0x{hook:08x} (8-byte aligned atomic write -> cave 0x{cave:08x}):")
+    for insn in patch_insns:
+        show(insn)
+
+    # Verify compiled cave blob inside gfx-unlock.elf symbol table
+    cave_va, cave_len = payload.symbol("g_gfx_cave_code")
+    cave_bytes = payload.read(cave_va, cave_len)
+    require(0 < cave_len <= cave_max, f"Cave length {cave_len} exceeds max {cave_max}")
+    if cave_bin is not None and cave_bin.is_file():
+        require(cave_bin.read_bytes() == cave_bytes, "build/cave_apply.bin differs from ELF g_gfx_cave_code")
+    cave_insns = list(dis.disasm(cave_bytes, cave))
+    require(sum(i.size for i in cave_insns) == cave_len, "Cave contains trailing undecodable bytes")
+    require(len(cave_insns) >= 10, "Cave unexpectedly short")
+    tail = [f"{i.mnemonic} {i.op_str}".strip() for i in cave_insns[-4:]]
+    require(tail[:3] == ["push rbp", "mov rbp, rsp", "push r15"] and
+            cave_insns[-1].mnemonic == "jmp" and cave_insns[-1].operands[0].imm == reentry,
+            f"Unexpected cave tail: {tail}")
 
     def rip_targets(insn) -> set[int]:
         return {insn.address + insn.size + op.mem.disp for op in insn.operands
                 if op.type == x86.X86_OP_MEM and op.mem.base == x86.X86_REG_RIP}
+
+    cave_rips = set()
+    for insn in cave_insns:
+        cave_rips.update(rip_targets(insn))
+    expected_rips = {bss, c["PRO_FLAG_RVA"], c["BVH8_FLAG_RVA"], c["PRESET_VT_RVA"]}
+    require(cave_rips == expected_rips,
+            f"Cave RIP targets {[hex(x) for x in sorted(cave_rips)]} != expected {[hex(x) for x in sorted(expected_rips)]}")
+    print(f"PASS cave_apply ({cave_len}/{cave_max} B) @ 0x{cave:08x}..0x{cave + cave_len:08x}; "
+          f"RIP targets verified, reentry -> 0x{reentry:08x}")
+
+    # Verify zero ptrace imports/strings in built ELF
+    require(b"PT_ATTACH" not in payload.data and b"ptrace" not in payload.data,
+            "Unexpected ptrace reference remained in built ELF")
+    print("PASS zero ptrace dependency in compiled ELF")
+
+    require(max(v + mem for _, _, _, v, _, _, mem, _ in eboot.loads) == c["IMAGE_LAST_RVA"],
+            "IMAGE_LAST_RVA does not match eboot load end")
 
     patches = {"PSSR": set(), "TAA": set()}
     all_patches = []
@@ -168,17 +216,35 @@ def verify_code(eboot: Elf, dis, x86, layout: str, patches_xml: Path, occupied_m
         pro_rvas.append((insn.address, insn.address + insn.size, "Pro/PSSR probe"))
     require(len({rva for rva, _, _ in pro_rvas}) == 44, "Pro test instructions are not unique")
 
-    occupied = [(int(a, 16), int(b, 16), label) for a, b, label in re.findall(
-        r"^\s*(0x[\da-fA-F]+)\.\.(0x[\da-fA-F]+)\s+\([^)\n]+\)\s+\[([^\n]+)$",
+    # Exclude external mega-claims (GTA VI TR / CheatRunner / ViceTuner / vice-mod-menu / rawaim / LPZ)
+    # only for the cave check as documented in coexistence_map.txt "FREE (ALL)" section, while enforcing
+    # strict zero overlap against EVERY MUST_COEXIST, VIPATCH_MOD, VIPATCH_PR177, ZHCN_CHEAT, and BSS row.
+    occupied = []
+    for a, b, tag, label in re.findall(
+        r"^\s*(0x[\da-fA-F]+)\.\.(0x[\da-fA-F]+)\s+\([^)\n]+\)\s+\[([^\]]+)\]\s+([^\n]+)$",
         occupied_map.read_text(encoding="utf-8-sig"), re.M
-    )]
-    require(len(occupied) >= 100, "Coexistence map omitted occupied ranges")
-    for start, end, label in occupied + pro_rvas + all_patches:
-        require(not start <= site < end, f"Executable trap overlaps {label} 0x{start:08x}..0x{end:08x}")
-    require(all(not (rva <= site < rva + len(raw)) for rva, raw in signatures.items() if rva != 0x03F72D29),
-            "Write overlaps a protected signature")
-    print(f"PASS zero overlap with {len(occupied)} cave/BSS rows and {len(all_patches)} VI-Patch writes")
-    print("PASS all 44 Pro/PSSR RIP references, the Trinity BVH8 setter, and the three allocator sites are outside the write ranges")
+    ):
+        tag_s = tag.strip()
+        if tag_s == "EXT_REF" and int(a, 16) < 0x0E000000:
+            continue
+        occupied.append((int(a, 16), int(b, 16), f"[{tag_s}] {label.strip()}"))
+    require(len(occupied) >= 90, f"Coexistence map parsed too few rows ({len(occupied)})")
+
+    our_writes = [
+        (hook, hook + 8, "gfx-unlock hook 0x03F73560"),
+        (cave, cave + cave_len, "gfx-unlock .text cave"),
+        (bss, bss + bss_size, "gfx-unlock .bss control block"),
+    ]
+    protected_sigs = [
+        (rva, rva + len(raw), f"protected signature 0x{rva:08x}")
+        for rva, raw in signatures.items() if rva != hook
+    ]
+    for w_start, w_end, w_name in our_writes:
+        for start, end, label in occupied + pro_rvas + all_patches + protected_sigs:
+            require(not ranges_overlap(w_start, w_end, start, end),
+                    f"{w_name} (0x{w_start:08x}..0x{w_end:08x}) overlaps {label} (0x{start:08x}..0x{end:08x})")
+    print(f"PASS zero overlap for hook/cave/BSS against {len(occupied)} active coexistence rows and {len(all_patches)} VI-Patch writes")
+    print("PASS all 44 Pro/PSSR RIP references, Trinity BVH8 setter, and 3 Pro allocator sites are untouched")
 
     pro_cmp, skip, setter = disassemble(dis, eboot, 0x0851CA79, 3)
     require(rip_targets(pro_cmp) == {c["PRO_FLAG_RVA"]} and pro_cmp.operands[1].imm == 1 and
@@ -203,7 +269,8 @@ def verify_code(eboot: Elf, dis, x86, layout: str, patches_xml: Path, occupied_m
     return c
 
 
-def verify_fields(eboot: Elf, payload: Elf, constants: dict[str, int], preset_xml: Path | None) -> None:
+def verify_fields(eboot: Elf, payload: Elf, constants: dict[str, int],
+                  config_path: Path, preset_xml: Path | None, require_disabled: bool) -> None:
     rel = eboot.relative_relocations()
 
     def schema(registry: int) -> dict[int, tuple[int, int, int]]:
@@ -246,14 +313,22 @@ def verify_fields(eboot: Elf, payload: Elf, constants: dict[str, int], preset_xm
     rows = FIELD_PATTERN.findall((ROOT / "src/preset_fields.def").read_text(encoding="utf-8"))
     require(len(rows) == 12, "Expected the twelve scoped preset writes")
     config = {}
-    for line in (ROOT / "config.txt").read_text(encoding="utf-8-sig").splitlines():
-        kv = line.split("#", 1)[0].strip()
+    for line in config_path.read_text(encoding="utf-8-sig").splitlines():
+        kv = re.split(r"[#;]", line, maxsplit=1)[0].strip()
         if kv:
             key, value = kv.split("=", 1)
+            key, value = key.strip(), value.strip()
             require(key not in config, f"Duplicate config key {key}")
             config[key] = value
-    require(config.pop("enabled", None) == "0" and config.pop("unhook_and_exit", None) == "0",
-            "Offline template must stage cleanly in the disabled state")
+    enabled_val = config.pop("enabled", None)
+    unhook_val = config.pop("unhook_and_exit", None)
+    config.pop("control_token", None)
+    require(enabled_val in {"0", "1"} and unhook_val in {"0", "1"},
+            f"Invalid control flags enabled={enabled_val!r} unhook_and_exit={unhook_val!r}")
+    if require_disabled:
+        require(enabled_val == "0" and unhook_val == "0",
+                "Offline template must stage cleanly in the disabled state (--require-disabled)")
+
     preset = None
     if preset_xml:
         presets = ET.parse(preset_xml)
@@ -291,7 +366,7 @@ def verify_fields(eboot: Elf, payload: Elf, constants: dict[str, int], preset_xm
         offsets.update(span)
         value = config.pop(key)
         supported = {"Stock", "Low", "Medium", "High", "0", "1", "2"} if width == 4 else {"Stock", "0", "1", "On", "Off"}
-        require(value in supported, f"Unsupported template setting for {key}")
+        require(value in supported, f"Unsupported config setting for {key}: {value!r}")
         if preset is not None:
             xml_name = XML_NAMES.get(key, key if key == "POMQuality" else key[0].lower() + key[1:])
             node = preset.find(f"{block}/{xml_name}")
@@ -299,8 +374,8 @@ def verify_fields(eboot: Elf, payload: Elf, constants: dict[str, int], preset_xm
             require(stock == expected, f"Archive default mismatch for {key}")
         print(f"PASS {key:<26} stage +0x{offset:03x} owner +0x{constants['PRESET_OWNER_OFF'] + offset:03x} "
               f"width {width} Base {stock} config {value}")
-    require(not config, f"Unrecognized template keys: {list(config)}")
-    print(f"PASS {len(offsets)} writable stack bytes, no executable cave or module BSS slots")
+    require(not config, f"Unrecognized config keys: {list(config)}")
+    print(f"PASS {len(offsets)} writable settings bytes (enabled={enabled_val}), cave & BSS coexistence verified")
 
 
 def main() -> int:
@@ -311,6 +386,10 @@ def main() -> int:
     cli.add_argument("--preset-xml", type=Path)
     cli.add_argument("--capstone-path", type=Path, help="Directory containing the installed capstone Python package")
     cli.add_argument("--elf", type=Path, default=ROOT / "build/gfx-unlock.elf")
+    cli.add_argument("--cave-bin", type=Path, default=ROOT / "build/cave_apply.bin")
+    cli.add_argument("--config", type=Path, default=ROOT / "config.txt")
+    cli.add_argument("--require-disabled", action="store_true",
+                     help="Require enabled=0 and unhook_and_exit=0 in the validated config")
     args = cli.parse_args()
     if args.capstone_path:
         sys.path.insert(0, str(args.capstone_path))
@@ -330,8 +409,9 @@ def main() -> int:
         dis = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
         dis.detail = True
         layout = (ROOT / "src/preset_layout.h").read_text(encoding="utf-8")
-        constants = verify_code(eboot, dis, x86_const, layout, args.vi_patch_xml, args.coexistence_map)
-        verify_fields(eboot, payload, constants, args.preset_xml)
+        constants = verify_code(eboot, payload, dis, x86_const, layout,
+                                args.vi_patch_xml, args.coexistence_map, args.cave_bin)
+        verify_fields(eboot, payload, constants, args.config, args.preset_xml, args.require_disabled)
     except (ImportError, KeyError, OSError, StopIteration, ValueError) as error:
         print(f"FAIL {error}", file=sys.stderr)
         return 1

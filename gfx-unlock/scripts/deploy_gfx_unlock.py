@@ -85,6 +85,8 @@ def main() -> int:
     parser.add_argument("--elfldr-port", type=port_number, default=9021, help="elfldr TCP port")
     parser.add_argument("--elf", type=Path, default=ROOT / "build" / "gfx-unlock.elf")
     parser.add_argument("--config", type=Path, default=ROOT / "config.txt")
+    parser.add_argument("--force-stale-pid", action="store_true",
+                        help="Remove an orphaned daemon.pid left after a crash/SIGKILL or console reboot")
     args = parser.parse_args()
     host = str(args.host)
 
@@ -105,7 +107,14 @@ def main() -> int:
         wfm = FileMgr(host, args.web_port)
         wfm.reject_overlay()
         if PID_NAME in (wfm.names(DATA_DIR) or set()):
-            raise ConsoleError(f"{DATA_DIR}/{PID_NAME} exists. Complete rollback of the resident instance before deploying.")
+            if args.force_stale_pid:
+                print(f"[RECOVER] Removing stale {DATA_DIR}/{PID_NAME} (--force-stale-pid)...")
+                wfm.delete_path(f"{DATA_DIR}/{PID_NAME}", args.timeout)
+            else:
+                raise ConsoleError(
+                    f"{DATA_DIR}/{PID_NAME} exists. Complete rollback of the resident instance first, "
+                    "or pass --force-stale-pid if the daemon exited uncleanly (SIGKILL/reboot)."
+                )
 
         before = wfm.text(CONFIG)
         token = uuid4().hex
@@ -117,6 +126,8 @@ def main() -> int:
         print(f"[VERIFIED] {CONFIG} SHA-256 {digest(desired)}")
         send_elf(host, args.elfldr_port, elf)
         wfm.wait_for_event("READY", token, args.timeout)
+        if not enabled:
+            wfm.wait_for_event("DISABLED", token, args.timeout)
         accepted = wfm.text(CONFIG)
         if accepted is None or accepted.data != desired:
             raise ConsoleError(f"{CONFIG} changed during daemon startup")

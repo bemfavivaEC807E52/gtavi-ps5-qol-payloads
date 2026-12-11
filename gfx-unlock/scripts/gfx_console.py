@@ -154,6 +154,25 @@ class FileMgr:
             time.sleep(0.2)
         raise ConsoleError(f"Timed out verifying deletion of {CONFIG}")
 
+    def delete_path(self, remote_path: str, timeout: float) -> None:
+        reply = self.api("/api/delete", method="POST", body=urlencode({"paths": remote_path}).encode("ascii"),
+                         content_type="application/x-www-form-urlencoded")
+        task_id = reply.get("task_id")
+        deadline = time.monotonic() + timeout
+        parent = remote_path.rsplit("/", 1)[0] or "/"
+        name = remote_path.rsplit("/", 1)[-1]
+        while time.monotonic() < deadline:
+            names = self.names(parent)
+            if names is None or name not in names:
+                return
+            if task_id is not None:
+                tasks = self.api("/api/tasks", method="POST").get("tasks", [])
+                for task in tasks:
+                    if str(task.get("id")) == str(task_id) and task.get("state") in {"failed", "canceled", "cancelled"}:
+                        raise ConsoleError(f"Deleting {remote_path} failed: {task!r}")
+            time.sleep(0.2)
+        raise ConsoleError(f"Timed out verifying deletion of {remote_path}")
+
     def events(self) -> list[tuple[str, str]]:
         log = self.text(LOG)
         if log is None:
@@ -164,9 +183,12 @@ class FileMgr:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             events = self.events()
-            if events and events[-1] == (kind, token):
-                print(f"[VERIFIED] GFX_UNLOCK {kind} token={token}")
-                return
+            token_kinds = [ev_kind for ev_kind, ev_token in events if ev_token == token]
+            if kind in token_kinds:
+                if kind == "EXIT COMPLETE" or "EXIT COMPLETE" not in token_kinds:
+                    print(f"[VERIFIED] GFX_UNLOCK {kind} token={token}")
+                    return
+                raise ConsoleError(f"Daemon exited unexpectedly while awaiting {kind} for token={token}")
             time.sleep(0.2)
         raise AcknowledgmentTimeout(f"Timed out waiting for GFX_UNLOCK {kind} token={token} in {LOG}")
 

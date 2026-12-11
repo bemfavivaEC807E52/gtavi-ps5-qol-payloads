@@ -23,6 +23,8 @@ def main() -> int:
     mode.add_argument("--disable-only", action="store_true", help="Restore settings and keep the daemon resident")
     mode.add_argument("--restore-backup", type=Path, metavar="MANIFEST",
                       help="After stopping, restore a verified local manifest's original config or absence")
+    parser.add_argument("--force-stale-pid", action="store_true",
+                        help="Skip waiting for a dead daemon and remove orphaned daemon.pid after SIGKILL/reboot")
     args = parser.parse_args()
     host = str(args.host)
 
@@ -45,8 +47,10 @@ def main() -> int:
         before = wfm.text(CONFIG)
         events = wfm.events()
         marker_exists = PID_NAME in (wfm.names(DATA_DIR) or set())
-        daemon_may_be_resident = marker_exists or bool(events and events[-1][0] != "EXIT COMPLETE")
-        if before is None and not daemon_may_be_resident and restore is None:
+        daemon_may_be_resident = (not args.force_stale_pid) and (
+            marker_exists or bool(events and events[-1][0] != "EXIT COMPLETE")
+        )
+        if before is None and not marker_exists and not daemon_may_be_resident and restore is None:
             print(f"[DONE] {CONFIG} is absent. No resident daemon is indicated.")
             return 0
 
@@ -67,17 +71,27 @@ def main() -> int:
             try:
                 wfm.wait_for_event(kind, token, args.timeout)
             except AcknowledgmentTimeout as exc:
-                raise ConsoleError(f"{exc}. The disable request remains set. Close GTA VI, then retry rollback.") from exc
+                raise ConsoleError(
+                    f"{exc}. The disable request remains set. Close GTA VI then retry rollback, "
+                    "or pass --force-stale-pid if the daemon is no longer running."
+                ) from exc
         if args.disable_only:
             if wfm.text(CONFIG) != current:
                 raise ConsoleError(f"{CONFIG} changed during the disable request")
             print("[DONE] Configuration disabled.")
             return 0
-        deadline = time.monotonic() + args.timeout
-        while PID_NAME in (wfm.names(DATA_DIR) or set()):
-            if time.monotonic() >= deadline:
-                raise ConsoleError(f"{DATA_DIR}/{PID_NAME} still present after rollback. Stopped before removing or restoring config.")
-            time.sleep(0.2)
+        if args.force_stale_pid and marker_exists:
+            print(f"[RECOVER] Removing stale {DATA_DIR}/{PID_NAME} (--force-stale-pid)...")
+            wfm.delete_path(f"{DATA_DIR}/{PID_NAME}", args.timeout)
+        else:
+            deadline = time.monotonic() + args.timeout
+            while PID_NAME in (wfm.names(DATA_DIR) or set()):
+                if time.monotonic() >= deadline:
+                    raise ConsoleError(
+                        f"{DATA_DIR}/{PID_NAME} still present after rollback. "
+                        "Pass --force-stale-pid to remove an orphaned PID file."
+                    )
+                time.sleep(0.2)
 
         if restore is not None:
             wfm.save_config(current, restore)

@@ -10,8 +10,8 @@ ReflectionQuality=Medium
 GlobalIlluminationQuality=High
 AlphaShadowQuality=High
 
-# High is accepted for these four fields. GPU cost is pending measurement on Base PS5.
-# 以下四项可设置 High；基础版 PS5 上的 GPU 开销仍待实测。
+# High is accepted for these four fields. Lighting/Grass use zero-tests; POM/Ambient High are unshipped.
+# 以下四项可设置 High；Lighting/Grass 分支仅判非零，POM/Ambient 的 High 档待实测开销。
 POMQuality=Stock
 LightingQuality=Stock
 AmbientLightingQuality=Stock
@@ -23,7 +23,9 @@ RayTracedLocalShadows=High
 RayTracedDirectionalShadows=0
 RayTracedLODLightShadows=0
 
-# Base raster presets are High. Each override is independent.
-# 基础版光栅阴影默认为 High。两项独立配置。
+# Base raster presets are High (512). Matching PS5 Pro, LocalShadowQuality defaults to Low (384, ~44% smaller)
+# to preserve GPU memory margin for the 4 extra RT local shadow allocation groups alongside ps5-mvexport (-1 GiB).
+# 基础版光栅阴影默认为 High（512）。参考 PS5 Pro 预设，开启光追局部阴影时默认将光栅局部阴影降至 Low（384），
+# 为 4 组额外光追局部阴影缓冲与 ps5-mvexport（-1 GiB）留出显存安全余量；两项仍完全独立可调。
 DirectionalShadowQuality=Stock
-LocalShadowQuality=Stock
+LocalShadowQuality=Low
