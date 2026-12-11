@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = "/data/gfx-unlock"
 CONFIG = f"{DATA_DIR}/config.txt"
 LOG = f"{DATA_DIR}/payload.log"
+LOG_PREV = f"{DATA_DIR}/payload.prev.log"
 PID_NAME = "daemon.pid"
 BACKPORTS = "/data/homebrew/backports"
 TITLE_ID = "PPSA38500"
@@ -173,11 +174,50 @@ class FileMgr:
             time.sleep(0.2)
         raise ConsoleError(f"Timed out verifying deletion of {remote_path}")
 
+    def log_bytes(self) -> bytes:
+        prev = self.text(LOG_PREV)
+        cur = self.text(LOG)
+        return (prev.data if prev is not None else b"") + (cur.data if cur is not None else b"")
+
     def events(self) -> list[tuple[str, str]]:
-        log = self.text(LOG)
-        if log is None:
+        raw = self.log_bytes()
+        if not raw:
             return []
-        return [(kind.decode("ascii"), token.decode("ascii")) for kind, token in EVENT.findall(log.data)]
+        return [(kind.decode("ascii"), token.decode("ascii")) for kind, token in EVENT.findall(raw)]
+
+    def probe_stale_pid(self, before: RemoteText | None, probe_token: str,
+                        probe_wait: float = 1.5, delete_timeout: float = 10.0) -> tuple[RemoteText, bool]:
+        """Verify no live daemon responds before removing an orphaned daemon.pid.
+
+        Returns (current_config_after_probe, daemon_exited_cleanly).
+        Raises ConsoleError if a live daemon responds without exiting (e.g. GTA VI still open).
+        """
+        log_before = self.log_bytes()
+        probe_cfg = config_with_control(b"", enabled=False, stop=True, token=probe_token)
+        current = self.save_config(before, probe_cfg)
+        deadline = time.monotonic() + probe_wait
+        saw_activity = False
+        while time.monotonic() < deadline:
+            log_now = self.log_bytes()
+            token_kinds = [k for k, t in self.events() if t == probe_token]
+            if "EXIT COMPLETE" in token_kinds:
+                pid_deadline = time.monotonic() + delete_timeout
+                while PID_NAME in (self.names(DATA_DIR) or set()):
+                    if time.monotonic() >= pid_deadline:
+                        break
+                    time.sleep(0.2)
+                return current, True
+            if log_now != log_before or token_kinds:
+                saw_activity = True
+            time.sleep(0.2)
+        if saw_activity:
+            raise ConsoleError(
+                f"Live daemon responded in {LOG} during --force-stale-pid probe without exiting "
+                "(GTA VI may still be open). Refusing to delete daemon.pid; close GTA VI and run rollback."
+            )
+        if PID_NAME in (self.names(DATA_DIR) or set()):
+            self.delete_path(f"{DATA_DIR}/{PID_NAME}", delete_timeout)
+        return current, False
 
     def wait_for_event(self, kind: str, token: str, timeout: float) -> None:
         deadline = time.monotonic() + timeout

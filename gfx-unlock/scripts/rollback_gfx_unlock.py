@@ -62,28 +62,29 @@ def main() -> int:
                       control_token=token, requested_sha256=digest(disabled),
                       restore_sha256=digest(restore) if restore is not None else None)
         current = before
-        if daemon_may_be_resident or args.disable_only:
-            current = wfm.save_config(before, disabled)
-            print(f"[VERIFIED] Disabled {CONFIG} SHA-256 {digest(disabled)}")
-        if daemon_may_be_resident:
-            kind = "DISABLED" if args.disable_only else "EXIT COMPLETE"
-            print(f"[WAIT] Verifying {kind}. The applied game process may need to close first.")
-            try:
-                wfm.wait_for_event(kind, token, args.timeout)
-            except AcknowledgmentTimeout as exc:
-                raise ConsoleError(
-                    f"{exc}. The disable request remains set. Close GTA VI then retry rollback, "
-                    "or pass --force-stale-pid if the daemon is no longer running."
-                ) from exc
-        if args.disable_only:
-            if wfm.text(CONFIG) != current:
-                raise ConsoleError(f"{CONFIG} changed during the disable request")
-            print("[DONE] Configuration disabled.")
-            return 0
-        if args.force_stale_pid and marker_exists:
-            print(f"[RECOVER] Removing stale {DATA_DIR}/{PID_NAME} (--force-stale-pid)...")
-            wfm.delete_path(f"{DATA_DIR}/{PID_NAME}", args.timeout)
+        if args.force_stale_pid and not args.disable_only:
+            print(f"[RECOVER] Probing daemon liveness before clearing {DATA_DIR}/{PID_NAME} (--force-stale-pid)...")
+            current, exited = wfm.probe_stale_pid(before, token, delete_timeout=args.timeout)
+            print("[RECOVER] Live daemon exited cleanly." if exited else "[RECOVER] Confirmed stale daemon.pid removed.")
         else:
+            if daemon_may_be_resident or args.disable_only:
+                current = wfm.save_config(before, disabled)
+                print(f"[VERIFIED] Disabled {CONFIG} SHA-256 {digest(disabled)}")
+            if daemon_may_be_resident:
+                kind = "DISABLED" if args.disable_only else "EXIT COMPLETE"
+                print(f"[WAIT] Verifying {kind}. The applied game process may need to close first.")
+                try:
+                    wfm.wait_for_event(kind, token, args.timeout)
+                except AcknowledgmentTimeout as exc:
+                    raise ConsoleError(
+                        f"{exc}. The disable request remains set. Close GTA VI then retry rollback, "
+                        "or pass --force-stale-pid if the daemon is no longer running."
+                    ) from exc
+            if args.disable_only:
+                if wfm.text(CONFIG) != current:
+                    raise ConsoleError(f"{CONFIG} changed during the disable request")
+                print("[DONE] Configuration disabled.")
+                return 0
             deadline = time.monotonic() + args.timeout
             while PID_NAME in (wfm.names(DATA_DIR) or set()):
                 if time.monotonic() >= deadline:

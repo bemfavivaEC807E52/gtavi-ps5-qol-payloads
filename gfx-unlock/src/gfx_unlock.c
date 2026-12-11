@@ -36,7 +36,7 @@
 #define AUTHID_DEBUGGER        UINT64_C(0x4800000000010003)
 #define LOG_LIMIT              (128 * 1024)
 #define STOCK                  (-1)
-#define IMAGE_WAIT_ATTEMPTS    40
+#define IMAGE_WAIT_ATTEMPTS    500
 #define IMAGE_WAIT_STEP_MS     50
 #define READBACK_INTERVAL_MS   5000
 
@@ -476,37 +476,50 @@ static bool install_cave_hook(const struct game *game, const struct config *cfg,
         return false;
     }
 
-    /* Bounded wait for eboot.bin mapping to become readable at IMAGE_BASE. */
+    /* Bounded wait (up to 25 s) for eboot.bin mapping, deep .text/.bss pages, and cave page
+     * to become readable (accommodates cold SELF decryption and vi-patch 120 Hz SIGSTOP stepping). */
     uint64_t base = 0;
-    bool sig_readable = false;
+    bool pages_ready = false;
+    uint8_t cave_cur[sizeof(g_gfx_cave_code)] = {0};
+    uint8_t pro = 0xff, bvh8 = 0xff, applied_flag = 0xff;
     for (int attempt = 0; attempt < IMAGE_WAIT_ATTEMPTS && !stopping; ++attempt) {
         if (game_liveness(game) != 1) return false;
         base = find_eboot_base(pid);
         if (base == IMAGE_BASE) {
-            uint8_t probe[8];
-            if (mem_read(pid, (uint64_t)IMAGE_BASE + APPLY_HOOK_RVA, probe, sizeof(probe))) {
-                sig_readable = true;
+            uint8_t probe_hook[8], probe_deep[8];
+            if (mem_read(pid, (uint64_t)IMAGE_BASE + APPLY_HOOK_RVA, probe_hook, sizeof(probe_hook)) &&
+                mem_read(pid, (uint64_t)IMAGE_BASE + 0x0851ca79u, probe_deep, sizeof(probe_deep)) &&
+                mem_read(pid, (uint64_t)IMAGE_BASE + PRO_FLAG_RVA, &pro, 1) &&
+                mem_read(pid, (uint64_t)IMAGE_BASE + BVH8_FLAG_RVA, &bvh8, 1) &&
+                mem_read(pid, (uint64_t)IMAGE_BASE + APPLIED_RVA, &applied_flag, 1) &&
+                mem_read(pid, (uint64_t)IMAGE_BASE + CAVE_RVA, cave_cur, sizeof(cave_cur))) {
+                pages_ready = true;
                 break;
             }
         }
         sleep_ms(IMAGE_WAIT_STEP_MS);
     }
     if (stopping) return false;
-    if (base != IMAGE_BASE || !sig_readable) {
-        log_line("ERROR eboot base not ready at 0x%08x (observed=%#" PRIx64 ") for pid=%d",
-                 IMAGE_BASE, base, (int)pid);
+    if (base != IMAGE_BASE || !pages_ready) {
+        log_line("ERROR eboot pages not ready at 0x%08x (observed=%#" PRIx64 ") for pid=%d after %u ms",
+                 IMAGE_BASE, base, (int)pid, (unsigned)(IMAGE_WAIT_ATTEMPTS * IMAGE_WAIT_STEP_MS));
         return false;
     }
     if (!has_title_id(pid) || !overlay_clear()) return false;
     if (!fingerprint_eboot(pid, true)) return false;
 
-    uint8_t pro = 0xff, bvh8 = 0xff, applied_flag = 0xff;
-    if (!mem_read(pid, (uint64_t)IMAGE_BASE + PRO_FLAG_RVA, &pro, 1) ||
-        !mem_read(pid, (uint64_t)IMAGE_BASE + BVH8_FLAG_RVA, &bvh8, 1) ||
-        !mem_read(pid, (uint64_t)IMAGE_BASE + APPLIED_RVA, &applied_flag, 1)) {
-        log_line("ERROR unable to read hardware/applied guards for pid=%d", (int)pid);
+    /* Verify cave gap is unoccupied (all 0x00) or already holds our exact cave code,
+     * and the read above already read-faulted the .text tail page into g_cr3 without CoW. */
+    bool cave_zero = true;
+    for (size_t i = 0; i < sizeof(cave_cur); ++i) {
+        if (cave_cur[i] != 0) { cave_zero = false; break; }
+    }
+    if (!cave_zero && memcmp(cave_cur, g_gfx_cave_code, sizeof(cave_cur)) != 0) {
+        log_line("ERROR .text cave at 0x%08x (%zu B) is already occupied by unknown code; refusing to overwrite",
+                 CAVE_RVA, sizeof(cave_cur));
         return false;
     }
+
     if (pro || bvh8) {
         log_line("SKIP hardware guard refused install isPs5Pro=%u BVH8=%u", pro, bvh8);
         return false;

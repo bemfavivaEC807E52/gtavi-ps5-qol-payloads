@@ -40,28 +40,58 @@ def load_elf(path: Path) -> bytes:
     return raw
 
 
+VALID_QUALITY_KEYS = {
+    "reflectionquality", "globalilluminationquality", "alphashadowquality",
+    "pomquality", "lightingquality", "ambientlightingquality", "grassshadows",
+    "directionalshadowquality", "localshadowquality",
+}
+VALID_RT_QUALITY_KEYS = {"raytracedlocalshadows", "raytraceddirectionalshadows"}
+VALID_BOOL_KEYS = {"raytracedlodlightshadows"}
+
+
 def load_config(path: Path) -> tuple[bytes, bool]:
     data = path.read_bytes()
     if not data or len(data) > MAX_TEXT_BYTES or b"\0" in data:
         raise ConsoleError(f"Expected a bounded UTF-8 config file: {path}")
+    lines = data.decode("utf-8-sig").splitlines()
+    if len(lines) > 256:
+        raise ConsoleError(f"Config exceeds daemon 256-line limit: {path}")
     keys = set()
     enabled = False
-    for number, line in enumerate(data.decode("utf-8-sig").splitlines(), 1):
-        line = line.strip()
-        if not line or line.startswith(('#', ';')):
+    for number, raw_line in enumerate(lines, 1):
+        line = raw_line.split("#", 1)[0].split(";", 1)[0].strip()
+        if not line:
             continue
         key, sep, value = line.partition("=")
         key = key.strip().casefold()
-        if not sep or not key or not value.strip() or key in keys:
+        val = value.strip()
+        if not sep or not key or not val or key in keys:
             raise ConsoleError(f"Invalid or duplicate config setting at {path}:{number}")
         keys.add(key)
+        val_cf = val.casefold()
         if key == "enabled":
-            flag = value.partition("#")[0].partition(";")[0].strip()
-            if flag not in {"0", "1"}:
+            if val not in {"0", "1"}:
                 raise ConsoleError(f"Expected enabled=0 or enabled=1 at {path}:{number}")
-            enabled = flag == "1"
-    if not keys:
-        raise ConsoleError(f"No settings found in {path}")
+            enabled = val == "1"
+        elif key == "unhook_and_exit":
+            if val not in {"0", "1"}:
+                raise ConsoleError(f"Expected unhook_and_exit=0 or 1 at {path}:{number}")
+        elif key == "control_token":
+            if len(val) != 32 or any(ch not in "0123456789abcdef" for ch in val):
+                raise ConsoleError(f"Invalid control_token at {path}:{number}")
+        elif key in VALID_QUALITY_KEYS:
+            if val_cf not in {"stock", "low", "medium", "high", "0", "1", "2"}:
+                raise ConsoleError(f"Invalid quality value {val!r} for {key} at {path}:{number}")
+        elif key in VALID_RT_QUALITY_KEYS:
+            if val_cf not in {"stock", "off", "low", "medium", "high", "0", "1", "2"}:
+                raise ConsoleError(f"Invalid RT quality value {val!r} for {key} at {path}:{number}")
+        elif key in VALID_BOOL_KEYS:
+            if val_cf not in {"stock", "off", "on", "0", "1"}:
+                raise ConsoleError(f"Invalid boolean value {val!r} for {key} at {path}:{number}")
+        else:
+            raise ConsoleError(f"Unknown config key {key!r} at {path}:{number}")
+    if "enabled" not in keys:
+        raise ConsoleError(f"Missing required enabled=0|1 key in {path}")
     return data, enabled
 
 
@@ -106,17 +136,19 @@ def main() -> int:
 
         wfm = FileMgr(host, args.web_port)
         wfm.reject_overlay()
+        before = wfm.text(CONFIG)
         if PID_NAME in (wfm.names(DATA_DIR) or set()):
             if args.force_stale_pid:
-                print(f"[RECOVER] Removing stale {DATA_DIR}/{PID_NAME} (--force-stale-pid)...")
-                wfm.delete_path(f"{DATA_DIR}/{PID_NAME}", args.timeout)
+                print(f"[RECOVER] Probing daemon liveness before clearing {DATA_DIR}/{PID_NAME} (--force-stale-pid)...")
+                probe_tok = uuid4().hex
+                before, exited = wfm.probe_stale_pid(before, probe_tok, delete_timeout=args.timeout)
+                print("[RECOVER] Live daemon exited cleanly." if exited else "[RECOVER] Confirmed stale daemon.pid removed.")
             else:
                 raise ConsoleError(
                     f"{DATA_DIR}/{PID_NAME} exists. Complete rollback of the resident instance first, "
                     "or pass --force-stale-pid if the daemon exited uncleanly (SIGKILL/reboot)."
                 )
 
-        before = wfm.text(CONFIG)
         token = uuid4().hex
         desired = config_with_control(config, enabled=enabled, stop=False, token=token)
         save_snapshot(args.backup_root, "deploy", host, before, elf_sha256=elf_hash,
