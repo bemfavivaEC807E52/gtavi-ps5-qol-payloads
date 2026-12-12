@@ -31,7 +31,7 @@
 ## 快速安装与使用
 
 ### 方式 A：直接下载发行版（推荐）
-1. 从本仓库独立发行版 **[`gfx-unlock-v1.0.0`](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/tag/gfx-unlock-v1.0.0)** 下载 `gfx-unlock.elf` 和 `config.txt`。
+1. 从本仓库独立发行版 **[`gfx-unlock-v1.0.1`](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/tag/gfx-unlock-v1.0.1)** 下载 `gfx-unlock.elf` 和 `config.txt`。
 2. 将 `config.txt` 复制到 PS5 的 `/data/gfx-unlock/config.txt`（可按需修改各画质项）。
 3. 将 `gfx-unlock.elf` 通过 `elfldr`（`<PS5_IP>:9021`）发送到 PS5（或放入 `/data/pldmgr/payloads/local/gfx-unlock/` 启动）。
 4. **启动（或重启）GTA VI**。守护进程会在启动后自动检测 `PPSA38500`、校验 7 处签名与 `isPs5Pro==0 && BVH8==0`，安装代码洞并在游戏启动加载预设时生效（`ApplyGraphicsSettings` 仅在启动与重应用设置时生效，若游戏已在运行中，重启游戏即可生效）。
@@ -52,7 +52,7 @@ python .\scripts\deploy_gfx_unlock.py --host <PS5_IP> --config .\config.txt
 - **异常断电/重启后清理残留 PID**：如遇到旧 `daemon.pid` 锁残留，给部署或回滚脚本加 `--force-stale-pid` 即可安全探测并清理。
 
 ## 共存兼容性
-- `.text` 代码洞位于 `0x08F6BAA0`（`346 / 352 B`），`.bss` 位于 `0x0E7C5910`（`352 B`），全程不使用 `ptrace` / `SIGSTOP`。
+- `.text` 代码洞位于 `0x08F6BC70`（`346 / 352 B`，与全部 37 项中文金手指、`ps5-mvexport`、`ps5-mvfg` 及已启用 VI-Patch 补丁零冲突；仅与默认关闭且已被 `mod[28]` 占用的 `VI-Patch:Gyro aim` 互斥），`.bss` 位于 `0x0E7C5910`（`352 B`），全程不使用 `ptrace` / `SIGSTOP`。
 - 实机已验证与 **`VI-Patch`（`40 FPS=1`、`120 Hz=1`、`No Motion Blur=1`）**、**`ps5-mvexport`（`VGA3` 原生运动矢量与深度导出）**、**`mandy-face-only.elf`**、**`anywhere-outfit.elf`** 零冲突共存。
 
 ---
@@ -84,7 +84,7 @@ Quality keys accept `Stock`, `Low`, `Medium`, `High`, or `0`, `1`, `2`. For RT l
 
 ### Quick Install & Rollback
 
-1. Download `gfx-unlock.elf` and `config.txt` from the standalone release **[`gfx-unlock-v1.0.0`](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/tag/gfx-unlock-v1.0.0)**.
+1. Download `gfx-unlock.elf` and `config.txt` from the standalone release **[`gfx-unlock-v1.0.1`](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/tag/gfx-unlock-v1.0.1)**.
 2. Copy `config.txt` to `/data/gfx-unlock/config.txt` on PS5, then send `gfx-unlock.elf` via `elfldr` (`<PS5_IP>:9021`) or Payload Manager (or run `python .\scripts\deploy_gfx_unlock.py --host <PS5_IP> --config .\config.txt` when `web-file-mgr :8888` is running).
 3. Launch (or restart) GTA VI. Check `/data/gfx-unlock/payload.log` for `ARMED_CAVE`, `STAGED`, `APPLIED`, and `HARDWARE isPs5Pro=0 BVH8=0`.
 4. **Disable / Rollback**:
@@ -104,7 +104,7 @@ From this directory, set `MSYS_BASH` and `PS5_PAYLOAD_SDK` (if not in default pa
 .\build.ps1
 ```
 
-The build assembles `src/cave_apply.S` (`0x08F6BAA0`, `346 / 352 B`), links `build/cave_apply.bin` + `build/cave_apply.h`, and compiles `build/gfx-unlock.elf` with `-std=gnu11 -O2 -Wall -Wextra -Werror -Wl,--build-id=sha1`.
+The build assembles `src/cave_apply.S` (`0x08F6BC70`, `346 / 352 B`), links `build/cave_apply.bin` + `build/cave_apply.h`, and compiles `build/gfx-unlock.elf` with `-std=gnu11 -O2 -Wall -Wextra -Werror -Wl,--build-id=sha1`.
 
 Offline static verification (supply local paths to your `eboot.bin` dump, `coexistence_map.txt`, `PPSA38500.xml`, Capstone, and extracted `presets.xml`):
 

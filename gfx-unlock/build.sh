@@ -11,7 +11,7 @@ fi
 
 mkdir -p "$root/build"
 
-echo "[1/3] Assembling & linking cave_apply.S at RVA 0x08F6BAA0..."
+echo "[1/3] Assembling & linking cave_apply.S at RVA 0x08F6BC70..."
 clang --target=x86_64-unknown-none-elf -c "$root/src/cave_apply.S" -o "$root/build/cave_apply.o"
 lld -flavor gnu -m elf_x86_64 -T "$root/src/cave_apply.ld" "$root/build/cave_apply.o" -o "$root/build/cave_apply.elf"
 llvm-objcopy -O binary "$root/build/cave_apply.elf" "$root/build/cave_apply.bin"

@@ -3,7 +3,7 @@
  *
  * Hook site:   0x03F73560 (6B: 55 48 89 E5 41 57 = push rbp; mov rbp,rsp; push r15)
  *              Replaced atomically (8B aligned) with: E9 <rel32> 90 41 56
- * Cave RVA:    0x08F6BAA0 (max 352B inside FREE(ALL) 0x08F6BA9E..0x08F6BC00)
+ * Cave RVA:    0x08F6BC70 (max 352B inside 0x08F6BC70..0x08F6BDD0; clear of all 37 cheats/mvexport/mvfg, mutually exclusive only with default-OFF VI-Patch:Gyro aim)
  * BSS RVA:     0x0E7C5910 (struct gfx_bss_block, 352B inside FREE BSS 0x0E7C5908..0x0E7C6000)
  * Re-entry:    0x03F73566 (push r14 ...)
  *

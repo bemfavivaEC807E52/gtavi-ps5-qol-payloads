@@ -14,9 +14,11 @@
 #define APPLY_CALL_RVA     0x03f72d37u
 #define APPLY_CALLEE_RVA   0x03f73560u
 
-/* Verified FREE (ALL) .text cave (0x08F6BA9E..0x08F6BC00, 354 B -> 16B aligned 352 B)
- * and FREE BSS (0x0E7C5908..0x0E7C6000, 1784 B -> 16B aligned 352 B block). */
-#define CAVE_RVA           0x08f6baa0u
+/* Verified .text cave (0x08F6BC70..0x08F6BDD0, 16B aligned 352 B; clear of all 37 zhCN cheats,
+ * ps5-mvexport, ps5-mvfg, and active VI-Patch mods; mutually exclusive only with default-OFF
+ * VI-Patch:Gyro aim which already overlaps active mod[28]) and FREE BSS (0x0E7C5908..0x0E7C6000,
+ * 1784 B -> 16B aligned 352 B block). */
+#define CAVE_RVA           0x08f6bc70u
 #define CAVE_MAX_SIZE      352u
 #define BSS_RVA            0x0e7c5910u
 #define BSS_SIZE           0x160u

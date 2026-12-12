@@ -10,7 +10,7 @@
 1. **`mandy-face-only.elf` — 替换脸模（仅将 Lucia 脸模/眼部替换为 Mandy，保留 Lucia 完整衣柜与发型）**
 2. **`anywhere-outfit.elf` — 自由切换 v3.0.0（徒步离车随时随地切换后备箱套装与武器）**
 3. **`PPSA38500_01.002.001_easy-gun-dismember.json` — 枪械轻松断肢/爆头（常规实弹枪械稳定触发对应部位断肢与爆头）**
-4. **`gfx-unlock.elf` — Base PS5 画质预设解锁（独立发行版 `gfx-unlock-v1.0.0`：按项解锁反射中、RTGI 高、透明阴影高、光追局部阴影高等软锁项，零 `ptrace`）**
+4. **`gfx-unlock.elf` — Base PS5 画质预设解锁（独立发行版 `gfx-unlock-v1.0.1`：按项解锁反射中、RTGI 高、透明阴影高、光追局部阴影高等软锁项，零 `ptrace`）**
 
 ---
 
@@ -23,7 +23,7 @@
 | `mandy-face-only.elf` | ELF Payload | 仅替换脸模（Mandy Face-Only） | `154,624 B` | `75f33393d5c59f9141f35a9207ea62aa22e11ff29c32d768ba7f016b04eb1e2f` | [Download (v1.0.0)](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/download/v1.0.0/mandy-face-only.elf) |
 | `anywhere-outfit.elf` | ELF Payload | 自由切换 v3.0.0：随时随地换装 + 换枪（Anywhere Outfits & Weapons） | `138,488 B` | `a600bcdd3ec935c50c81acb9345018c742b1e9dca68cdb40ee63fbf41d584f98` | [Download (v1.0.0)](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/download/v1.0.0/anywhere-outfit.elf) |
 | `PPSA38500_01.002.001_easy-gun-dismember.json` | Cheat JSON | 枪械轻松断肢/爆头（Easy Gun Dismemberment & Headshot） | `2,109 B` | `444a96dc6a32402213051f49f91f801b628caf8e305f698fa3caa401c672eead` | [Download](https://raw.githubusercontent.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/main/easy-gun-dismember/cheats/PPSA38500_01.002.001_easy-gun-dismember.json) |
-| `gfx-unlock.elf` | ELF Payload | Base PS5 画质预设解锁（Base PS5 Graphics Preset Overrides） | `129,584 B` | `f1a2902000c7b67c4ea6b4ab43b9b3ea927a3a2a4cdf975d5f016e5d690299ba` | [Download (gfx-unlock-v1.0.0)](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/download/gfx-unlock-v1.0.0/gfx-unlock.elf) |
+| `gfx-unlock.elf` | ELF Payload | Base PS5 画质预设解锁（Base PS5 Graphics Preset Overrides） | `129,584 B` | `e2cd18b56eb135a5cbe142c91dfb047b405b976c685e0b96804906a17c98179b` | [Download (gfx-unlock-v1.0.1)](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/download/gfx-unlock-v1.0.1/gfx-unlock.elf) |
 
 ---
 
@@ -60,11 +60,11 @@
 - **严格安全隔离**：通过 `helper_qualify`（`0x08F6AE70`）仅放行本地玩家使用致命实弹（`0x01072FF0` 分类 `4 / 6`）攻击非受保护 NPC；空手拳击、枪托敲击、电击枪、橡皮弹、载具撞击、主角与剧情受保护角色（`0x00011560`）以及上游致死/骨架安全门槛全部保持原版逻辑。
 - **零 `.bss` 占用 & 严格 XOM 安全**：共 6 处写入（235 B），经 **Unicorn 严格 XOM 40/40 场景仿真（60/60 指令全覆盖）**与 PS5 实机验证；与 `mandy-face-only.elf`、`anywhere-outfit.elf` 及全部默认开启的 `VI-Patch` 补丁零冲突（代码洞位于默认关闭的 `VI-Patch` `Custom radio` 槽位，需保持 `Custom radio=0`）。
 
-### 4. Base PS5 画质预设解锁：`gfx-unlock.elf`（独立发行版 `gfx-unlock-v1.0.0`）
+### 4. Base PS5 画质预设解锁：`gfx-unlock.elf`（独立发行版 `gfx-unlock-v1.0.1`）
 
 详见 [gfx-unlock/README.md](gfx-unlock/README.md) 与 [gfx-unlock/REVERSE_ENGINEERING.md](gfx-unlock/REVERSE_ENGINEERING.md)。
 
-- **逐项解锁 Base PS5 软锁画质**：通过独立 `.text` 代码洞跳板（`0x08F6BAA0`，346 B）拦截 `ApplyGraphicsSettings`（`0x03F73560`），默认开启 **ReflectionQuality=Medium、GlobalIlluminationQuality=High、AlphaShadowQuality=High、RayTracedLocalShadows=High** 并配套 **LocalShadowQuality=Low**（与 PS5 Pro 显存策略一致），其余 7 项可在 `/data/gfx-unlock/config.txt` 独立调节。
+- **逐项解锁 Base PS5 软锁画质**：通过独立 `.text` 代码洞跳板（`0x08F6BC70`，346 B）拦截 `ApplyGraphicsSettings`（`0x03F73560`），默认开启 **ReflectionQuality=Medium、GlobalIlluminationQuality=High、AlphaShadowQuality=High、RayTracedLocalShadows=High** 并配套 **LocalShadowQuality=Low**（与 PS5 Pro 显存策略一致），其余 7 项可在 `/data/gfx-unlock/config.txt` 独立调节。
 - **硬件红线保护**：全程保持 `isPs5Pro=0`、`BVH8=0`、`bvhQuality=High (2)`，绝不触碰 PSSR、PS5 Pro 硬件 BVH8 或 Pro 内存池。
 - **零 `ptrace` 全兼容**：基于 `phys_rw` 原子安装与还原，已实机验证与 `VI-Patch`（`40 FPS` / `120 Hz`）、`ps5-mvexport`（`VGA3`）、`mandy-face-only.elf` 与 `anywhere-outfit.elf` 零冲突共存。
 
@@ -105,8 +105,8 @@ Standalone resident companion `.elf` payloads and lightweight runtime cheat patc
    - Strictly scoped to local-player lethal bullet hits (`fn_GetAmmoDamageType` classes `4` & `6`) against non-protected NPCs (`fn_GetProtectedPedInfo`), keeping melee, pistol-whips, stun guns, non-lethal ammo, vehicle impacts, the local player, and story-protected NPCs 100% stock.
    - Verified with 40/40 Unicorn strict-XOM emulation scenarios (60/60 cave instructions covered) and PS5 hardware testing; keep `VI-Patch` `Custom radio=0`.
 
-4. **`gfx-unlock.elf` — Base PS5 Graphics Preset Overrides (`gfx-unlock-v1.0.0`)** ([gfx-unlock/README.md](gfx-unlock/README.md))
-   - Zero-`ptrace` `.text` cave trampoline (`0x08F6BAA0`, 346 B; `.bss` `0x0E7C5910`, 352 B) on `ApplyGraphicsSettings` (`0x03F73560`), unlocking Base PS5 software-locked graphics preset fields (`ReflectionQuality=Medium`, `GlobalIlluminationQuality=High`, `AlphaShadowQuality=High`, `RayTracedLocalShadows=High`, paired with `LocalShadowQuality=Low`) while hard-guarding `isPs5Pro==0`, `BVH8==0`, and `bvhQuality==High (2)`.
+4. **`gfx-unlock.elf` — Base PS5 Graphics Preset Overrides (`gfx-unlock-v1.0.1`)** ([gfx-unlock/README.md](gfx-unlock/README.md))
+   - Zero-`ptrace` `.text` cave trampoline (`0x08F6BC70`, 346 B; `.bss` `0x0E7C5910`, 352 B) on `ApplyGraphicsSettings` (`0x03F73560`), unlocking Base PS5 software-locked graphics preset fields (`ReflectionQuality=Medium`, `GlobalIlluminationQuality=High`, `AlphaShadowQuality=High`, `RayTracedLocalShadows=High`, paired with `LocalShadowQuality=Low`) while hard-guarding `isPs5Pro==0`, `BVH8==0`, and `bvhQuality==High (2)`.
    - All 12 fields are individually configurable in `/data/gfx-unlock/config.txt`; hardware-verified on Base PS5 alongside `VI-Patch` (`40 FPS`/`120 Hz`), `ps5-mvexport` (`VGA3`), `mandy-face-only.elf`, and `anywhere-outfit.elf`.
 
 ### Quick Usage

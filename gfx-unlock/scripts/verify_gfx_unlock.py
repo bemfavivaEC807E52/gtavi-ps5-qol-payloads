@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 from hashlib import sha256
+import json
 from pathlib import Path
 import re
 from struct import iter_unpack, pack, unpack_from
@@ -109,7 +110,8 @@ def show(insn) -> None:
 
 
 def verify_code(eboot: Elf, payload: Elf, dis, x86, layout: str, patches_xml: Path,
-                occupied_map: Path, cave_bin: Path | None) -> dict[str, int]:
+                occupied_map: Path, cave_bin: Path | None,
+                cheats_json: Path | None = None) -> dict[str, int]:
     c = {name: int(raw, 0) for name, raw in re.findall(r"^#define\s+(\w+)\s+(0x[\da-f]+|\d+)u?$", layout, re.M)}
     signatures = {}
     for address, binary in re.findall(r"SIGNATURE\((0x[\da-f]+),\s*([0-9a-fx,]+)\)", layout):
@@ -217,9 +219,13 @@ def verify_code(eboot: Elf, payload: Elf, dis, x86, layout: str, patches_xml: Pa
     require(len({rva for rva, _, _ in pro_rvas}) == 44, "Pro test instructions are not unique")
 
     # Exclude external mega-claims (GTA VI TR / CheatRunner / ViceTuner / vice-mod-menu / rawaim / LPZ)
-    # only for the cave check as documented in coexistence_map.txt "FREE (ALL)" section, while enforcing
-    # strict zero overlap against EVERY MUST_COEXIST, VIPATCH_MOD, VIPATCH_PR177, ZHCN_CHEAT, and BSS row.
+    # only for the cave check as documented in coexistence_map.txt, while enforcing strict zero overlap
+    # against EVERY MUST_COEXIST, VIPATCH_MOD, VIPATCH_PR177, ZHCN_CHEAT, and BSS row — with one
+    # documented exact-match exception for default-OFF VI-Patch:Gyro aim (0x08F6BC00..0x08F6BDD0),
+    # which already overlaps active mod[28] (无限专注).
+    GYRO_EXCEPTION = (0x08F6BC00, 0x08F6BDD0, "[VIPATCH_MOD] VI-Patch:Gyro aim")
     occupied = []
+    gyro_matches = 0
     for a, b, tag, label in re.findall(
         r"^\s*(0x[\da-fA-F]+)\.\.(0x[\da-fA-F]+)\s+\([^)\n]+\)\s+\[([^\]]+)\]\s+([^\n]+)$",
         occupied_map.read_text(encoding="utf-8-sig"), re.M
@@ -227,8 +233,23 @@ def verify_code(eboot: Elf, payload: Elf, dis, x86, layout: str, patches_xml: Pa
         tag_s = tag.strip()
         if tag_s == "EXT_REF" and int(a, 16) < 0x0E000000:
             continue
-        occupied.append((int(a, 16), int(b, 16), f"[{tag_s}] {label.strip()}"))
+        row = (int(a, 16), int(b, 16), f"[{tag_s}] {label.strip()}")
+        if row == GYRO_EXCEPTION:
+            gyro_matches += 1
+        occupied.append(row)
     require(len(occupied) >= 90, f"Coexistence map parsed too few rows ({len(occupied)})")
+    require(gyro_matches == 1, f"Expected exactly 1 VI-Patch:Gyro aim row in coexistence map, got {gyro_matches}")
+
+    cheat_writes = []
+    if cheats_json is not None:
+        manifest = json.loads(cheats_json.read_text(encoding="utf-8-sig"))
+        for idx, mod in enumerate(manifest.get("mods", [])):
+            name = mod.get("name", f"mod[{idx}]")
+            for entry in mod.get("memory", []):
+                start = int(entry["offset"], 16)
+                width = len(entry["on"]) // 2
+                cheat_writes.append((start, start + width, f"cheat mod[{idx}] {name}"))
+        require(len(cheat_writes) >= 150, f"Cheats manifest parsed too few writes ({len(cheat_writes)})")
 
     our_writes = [
         (hook, hook + 8, "gfx-unlock hook 0x03F73560"),
@@ -240,10 +261,16 @@ def verify_code(eboot: Elf, payload: Elf, dis, x86, layout: str, patches_xml: Pa
         for rva, raw in signatures.items() if rva != hook
     ]
     for w_start, w_end, w_name in our_writes:
-        for start, end, label in occupied + pro_rvas + all_patches + protected_sigs:
+        for start, end, label in occupied + cheat_writes + pro_rvas + all_patches + protected_sigs:
+            if w_name == "gfx-unlock .text cave" and (
+                (start, end, label) == GYRO_EXCEPTION
+                or (label == "gyro aim" and 0x08F6BC00 <= start and end <= 0x08F6BDD0)
+            ):
+                continue
             require(not ranges_overlap(w_start, w_end, start, end),
                     f"{w_name} (0x{w_start:08x}..0x{w_end:08x}) overlaps {label} (0x{start:08x}..0x{end:08x})")
-    print(f"PASS zero overlap for hook/cave/BSS against {len(occupied)} active coexistence rows and {len(all_patches)} VI-Patch writes")
+    print(f"PASS zero overlap for hook/cave/BSS against {len(occupied)} active coexistence rows (1 documented default-OFF Gyro aim exclusion), "
+          f"{len(cheat_writes)} live cheat writes, and {len(all_patches)} VI-Patch writes")
     print("PASS all 44 Pro/PSSR RIP references, Trinity BVH8 setter, and 3 Pro allocator sites are untouched")
 
     pro_cmp, skip, setter = disassemble(dis, eboot, 0x0851CA79, 3)
@@ -383,6 +410,7 @@ def main() -> int:
     cli.add_argument("--eboot", type=Path, required=True)
     cli.add_argument("--coexistence-map", type=Path, required=True)
     cli.add_argument("--vi-patch-xml", type=Path, required=True)
+    cli.add_argument("--cheats-json", type=Path, help="Optional live zhCN cheats manifest JSON to verify against all mods")
     cli.add_argument("--preset-xml", type=Path)
     cli.add_argument("--capstone-path", type=Path, help="Directory containing the installed capstone Python package")
     cli.add_argument("--elf", type=Path, default=ROOT / "build/gfx-unlock.elf")
@@ -410,7 +438,7 @@ def main() -> int:
         dis.detail = True
         layout = (ROOT / "src/preset_layout.h").read_text(encoding="utf-8")
         constants = verify_code(eboot, payload, dis, x86_const, layout,
-                                args.vi_patch_xml, args.coexistence_map, args.cave_bin)
+                                args.vi_patch_xml, args.coexistence_map, args.cave_bin, args.cheats_json)
         verify_fields(eboot, payload, constants, args.config, args.preset_xml, args.require_disabled)
     except (ImportError, KeyError, OSError, StopIteration, ValueError) as error:
         print(f"FAIL {error}", file=sys.stderr)

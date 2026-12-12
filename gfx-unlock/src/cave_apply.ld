@@ -8,7 +8,7 @@ preset_vtable = 0x0A3B20E8;
 hook_reentry  = 0x03F73566;
 
 SECTIONS {
-    . = 0x08F6BAA0;
+    . = 0x08F6BC70;
     .text : {
         *(.text*)
     }
