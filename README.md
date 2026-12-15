@@ -66,7 +66,20 @@
 
 - **逐项解锁 Base PS5 软锁画质**：通过独立 `.text` 代码洞跳板（`0x08F6BC70`，346 B）拦截 `ApplyGraphicsSettings`（`0x03F73560`），默认开启 **ReflectionQuality=Medium、GlobalIlluminationQuality=High、AlphaShadowQuality=High、RayTracedLocalShadows=High** 并配套 **LocalShadowQuality=Low**（与 PS5 Pro 显存策略一致），其余 7 项可在 `/data/gfx-unlock/config.txt` 独立调节。
 - **硬件红线保护**：全程保持 `isPs5Pro=0`、`BVH8=0`、`bvhQuality=High (2)`，绝不触碰 PSSR、PS5 Pro 硬件 BVH8 或 Pro 内存池。
-- **零 `ptrace` 全兼容**：基于 `phys_rw` 原子安装与还原，已实机验证与 `VI-Patch`（`40 FPS` / `120 Hz`）、`ps5-mvexport`（`VGA3`）、`mandy-face-only.elf` 与 `anywhere-outfit.elf` 零冲突共存。
+- **零 `ptrace` 全兼容**：基于 `phys_rw` 原子安装与还原，已实机验证与 `VI-Patch`（`40 FPS` / `120 Hz`）、`ps5-mvexport`（`VGA5` / `VGA3`）、`mandy-face-only.elf` 与 `anywhere-outfit.elf` 零冲突共存。
+
+#### 关联项目：想要更好的画质和更高帧率？
+
+欢迎了解我的另一个项目 **[PS5-PC-MVFG](https://github.com/bemfavivaEC807E52/ps5-pc-mvfg)**。
+
+使用你的 NVIDIA RTX 电脑，结合 PS5 游戏引擎原生运动矢量与深度数据，实时增强真机 PS5 上运行的 GTA VI：
+- PS5 游戏引擎原生运动矢量与深度数据
+- NVIDIA DLSS 帧生成（Frame Generation）
+- DLSS 神经渲染（Neural Rendering）
+- 无水印纯净 HDMI 采集
+- PC 端实时处理输出
+
+需要兼容的 PS5、RTX 电脑、采集卡及有线网络连接。
 
 ### 快速安装与使用
 
@@ -107,7 +120,20 @@ Standalone resident companion `.elf` payloads and lightweight runtime cheat patc
 
 4. **`gfx-unlock.elf` — Base PS5 Graphics Preset Overrides (`gfx-unlock-v1.0.1`)** ([gfx-unlock/README.md](gfx-unlock/README.md))
    - Zero-`ptrace` `.text` cave trampoline (`0x08F6BC70`, 346 B; `.bss` `0x0E7C5910`, 352 B) on `ApplyGraphicsSettings` (`0x03F73560`), unlocking Base PS5 software-locked graphics preset fields (`ReflectionQuality=Medium`, `GlobalIlluminationQuality=High`, `AlphaShadowQuality=High`, `RayTracedLocalShadows=High`, paired with `LocalShadowQuality=Low`) while hard-guarding `isPs5Pro==0`, `BVH8==0`, and `bvhQuality==High (2)`.
-   - All 12 fields are individually configurable in `/data/gfx-unlock/config.txt`; hardware-verified on Base PS5 alongside `VI-Patch` (`40 FPS`/`120 Hz`), `ps5-mvexport` (`VGA3`), `mandy-face-only.elf`, and `anywhere-outfit.elf`.
+   - All 12 fields are individually configurable in `/data/gfx-unlock/config.txt`; hardware-verified on Base PS5 alongside `VI-Patch` (`40 FPS`/`120 Hz`), `ps5-mvexport` (`VGA5`/`VGA3`), `mandy-face-only.elf`, and `anywhere-outfit.elf`.
+
+#### Related Project — Want better graphics and higher frame rates?
+
+Check out my other project **[PS5-PC-MVFG](https://github.com/bemfavivaEC807E52/ps5-pc-mvfg)**.
+
+Use your NVIDIA RTX PC to enhance GTA VI running on a real PS5 with native game-engine motion vectors and depth data.
+- Native PS5 motion vectors and depth
+- NVIDIA DLSS Frame Generation
+- DLSS neural rendering
+- Clean HDMI capture
+- Real-time processing on PC
+
+Requires a compatible PS5, RTX PC, capture card and wired network.
 
 ### Quick Usage
 
