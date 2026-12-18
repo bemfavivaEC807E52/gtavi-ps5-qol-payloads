@@ -7,7 +7,7 @@
 
 适用于 PS5 版 **Grand Theft Auto VI（`PPSA38500` `v01.002.001`）** 的独立常驻伴随插件（`.elf` Payload）与轻量运行时金手指补丁（JSON），**不修改游戏本体文件、不破坏存档、支持实时还原**：
 
-1. **`mandy-face-only.elf` — 替换脸模（仅将 Lucia 脸模/眼部替换为 Mandy，保留 Lucia 完整衣柜与发型）**
+1. **`mandy-face-only.elf` — 替换脸模 + 实时体型捏脸 v1.2.0（仅将 Lucia 脸模/眼部替换为 Mandy，保留完整衣柜与发型，并内置 `http://<PS5_IP>:47999/` 39 通道实时体型调节 Web 面板）**
 2. **`anywhere-outfit.elf` — 自由切换 v3.0.0（徒步离车随时随地切换后备箱套装与武器）**
 3. **`PPSA38500_01.002.001_easy-gun-dismember.json` — 枪械轻松断肢/爆头（常规实弹枪械稳定触发对应部位断肢与爆头）**
 4. **`gfx-unlock.elf` — Base PS5 画质预设解锁（独立发行版 `gfx-unlock-v1.0.1`：按项解锁反射中、RTGI 高、透明阴影高、光追局部阴影高等软锁项，零 `ptrace`）**
@@ -20,7 +20,7 @@
 
 | 文件 | 类型 | 功能（中文 / English） | 大小 | SHA-256 | 直接下载 |
 | --- | --- | --- | ---: | --- | --- |
-| `mandy-face-only.elf` | ELF Payload | 仅替换脸模（Mandy Face-Only） | `154,624 B` | `75f33393d5c59f9141f35a9207ea62aa22e11ff29c32d768ba7f016b04eb1e2f` | [Download (v1.0.0)](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/download/v1.0.0/mandy-face-only.elf) |
+| `mandy-face-only.elf` | ELF Payload | 仅替换脸模 + 39 通道体型调节（Mandy Face-Only & Body Sculptor v1.2.0） | `218,912 B` | `a4c3cd5c1f8e3d71fc2597037b60d610f58210635c84ee7c9c2a3b675d4e714d` | [Download (mandy-face-only-v1.2.0)](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/download/mandy-face-only-v1.2.0/mandy-face-only.elf) |
 | `anywhere-outfit.elf` | ELF Payload | 自由切换 v3.0.0：随时随地换装 + 换枪（Anywhere Outfits & Weapons） | `138,488 B` | `a600bcdd3ec935c50c81acb9345018c742b1e9dca68cdb40ee63fbf41d584f98` | [Download (v1.0.0)](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/download/v1.0.0/anywhere-outfit.elf) |
 | `PPSA38500_01.002.001_easy-gun-dismember.json` | Cheat JSON | 枪械轻松断肢/爆头（Easy Gun Dismemberment & Headshot） | `2,109 B` | `444a96dc6a32402213051f49f91f801b628caf8e305f698fa3caa401c672eead` | [Download](https://raw.githubusercontent.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/main/easy-gun-dismember/cheats/PPSA38500_01.002.001_easy-gun-dismember.json) |
 | `gfx-unlock.elf` | ELF Payload | Base PS5 画质预设解锁（Base PS5 Graphics Preset Overrides） | `129,584 B` | `e2cd18b56eb135a5cbe142c91dfb047b405b976c685e0b96804906a17c98179b` | [Download (gfx-unlock-v1.0.1)](https://github.com/bemfavivaEC807E52/gtavi-ps5-qol-payloads/releases/download/gfx-unlock-v1.0.1/gfx-unlock.elf) |
@@ -29,7 +29,7 @@
 
 ## 中文说明
 
-### 1. 替换脸模：`mandy-face-only.elf`
+### 1. 替换脸模 + 实时体型捏脸：`mandy-face-only.elf`（v1.2.0）
 
 详见 [mandy-face-only/README.md](mandy-face-only/README.md)。
 
@@ -37,9 +37,13 @@
 *实机效果预览：仅将 Lucia 脸模与眼部替换为 Mandy，完整保留 Lucia 原版服装与发型 / In-game preview: Mandy's face & eyes on Lucia while keeping Lucia's stock outfit and hairstyle.*
 
 - **精准局部替换**：仅将主角 Lucia（`player_story000_00`）的头部/脸部模型（`0x66306975` / `0xBE9E02F9B14A6A52`）、眼部模型（`0x7C7874C4C84D6015`）及对应的脸部/眼部贴图替换为 Mandy（`cs_mandy`）。
+- **内置 39 通道实时体型调节 Web 面板（端口 `47999`）**：
+  - 启动 `mandy-face-only.elf` 后，在同一局域网内的电脑或手机浏览器打开 **`http://<PS5_IP>:47999/`**（例如 `http://192.168.1.100:47999/`）；
+  - 打开面板顶部的**体型调节开关**后，拖动滑块即可在游戏中**实时生效**（含整体体型缩放 `body_size`、体脂 `body_fat`、肌肉 `body_muscle` 及 36 项部位精细通道），点击保存会自动写入 `/data/mandy-face/config.txt`，下次启动自动加载；
+  - 关闭开关或点击重置可立刻恢复原版体型，切换角色再切回 Lucia 不会叠乘变形；默认监听局域网 `body_lan=1`、`body_port=47999`（可在配置中修改端口或设为 `body_lan=0` 关闭局域网服务）。
 - **保留完整服装与发型**：主角仍是原版 Lucia，完整保留 100% 原版衣柜、服装搭配与发型，换装、换发型、过场动画与读档后脸模持续保持。
 - **存档安全 & 零本体改动**：不修改任何 RPF/NSFS 覆盖文件，不污染手动/自动存档；支持通过 `/data/mandy-face/config.txt` 实时开关或彻底卸载还原。
-- **兼容性**：使用独立代码洞 `0x08F6A980`（500 B）与独立 `.bss` `0x0E7C5600`，与 `VI-Patch`（`40 FPS` / `120 Hz`）和 `anywhere-outfit.elf` 零冲突共存。
+- **兼容性**：使用独立代码洞 `0x08F6A980`（500 B）与独立 `.bss` `0x0E7C5600`，与 `VI-Patch`（`40 FPS` / `120 Hz`）、`ps5-mvexport`、`gfx-unlock.elf`、`gtavi-subs` 和 `anywhere-outfit.elf` 零冲突共存。
   - **注意**：启用本插件前，请先关闭其他“整人替换”（如 `Mandy replaces Lucia` / `Vicky replaces Lucia`），避免冲突。
 
 ### 2. 自由切换（换装 + 换枪）：`anywhere-outfit.elf`（v3.0.0）
@@ -101,8 +105,9 @@
 
 Standalone resident companion `.elf` payloads and lightweight runtime cheat patches for **Grand Theft Auto VI (`PPSA38500`, `v01.002.001`)** on PS5 — **zero game-file modifications, save-safe, and cleanly reversible at runtime**:
 
-1. **`mandy-face-only.elf` — Mandy Face-Only Replacement** ([mandy-face-only/README.md](mandy-face-only/README.md))
+1. **`mandy-face-only.elf` — Mandy Face-Only & 39-Channel Body Sculptor v1.2.0** ([mandy-face-only/README.md](mandy-face-only/README.md))
    - Replaces **only** Lucia's (`player_story000_00`) head/face mesh (`0x66306975` / `0xBE9E02F9B14A6A52`), eye mesh (`0x7C7874C4C84D6015`), and corresponding face/eye textures with Mandy's (`cs_mandy`) across both the global wardrobe PSO (`Slot 0`) and streamed `#kit` slots (`KitMetaDataStore`).
+   - **Embedded 39-Channel Body Sculptor Web UI (`http://<PS5_IP>:47999/`)**: Once running, open `http://<PS5_IP>:47999/` from any PC/phone browser on the same LAN, toggle Body Sculptor ON, adjust overall size/fat/muscle and 36 fine morph channels in real time, and click Save to persist to `/data/mandy-face/config.txt` (`body_lan=1`, `body_port=47999` by default; toggle OFF or reset anytime to restore exact stock baselines, safe across character switches).
    - Preserves **100% of Lucia's stock wardrobe and hairstyles**, persists across outfit/hairstyle changes, cutscenes, and save reloads, and leaves saves completely uncorrupted.
    - Uses dedicated code cave `0x08F6A980` (`500 B`) and `.bss` `0x0E7C5600`; disable full-character swaps (e.g., `Mandy replaces Lucia` / `Vicky replaces Lucia`) before enabling.
 
