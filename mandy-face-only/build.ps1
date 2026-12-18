@@ -1,14 +1,21 @@
+[CmdletBinding()]
+param([switch]$Test)
+
 $ErrorActionPreference = "Stop"
-
-$Here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$MsysBash = if ($env:MSYS_BASH) { $env:MSYS_BASH } else { "C:\msys64\usr\bin\bash.exe" }
-
-if (-not (Test-Path $MsysBash)) {
-    throw "MSYS2 bash not found at $MsysBash (set `$env:MSYS_BASH and `$env:PS5_PAYLOAD_SDK)"
+$Here = $PSScriptRoot
+$Bash = $env:MSYS_BASH
+if (-not $Bash) {
+    $Bash = @(
+        'C:\msys64\usr\bin\bash.exe'
+        (Join-Path $Here '..\..\ps5-veyra-study\tools\msys64\usr\bin\bash.exe')
+    ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+}
+if (-not $Bash -or -not (Test-Path -LiteralPath $Bash)) {
+    throw 'Set MSYS_BASH to MSYS2 usr\bin\bash.exe.'
 }
 
-$UnixHere = ($Here -replace '\\', '/') -replace '^([A-Za-z]):', { '/' + $_.Groups[1].Value.ToLower() }
-& $MsysBash -lc "cd '$UnixHere' && ./build.sh"
+$mode = if ($Test) { '--test' } else { '--build' }
+& $Bash -lc 'cd "$(cygpath -u "$1")" && bash ./build.sh "$2"' mandy-build $Here $mode
 if ($LASTEXITCODE -ne 0) {
     throw "build.sh failed with exit code $LASTEXITCODE"
 }

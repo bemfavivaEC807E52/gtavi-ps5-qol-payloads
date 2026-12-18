@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Lucia 身材精调 · v1.2.0</title>
+<style>
+:root{--bg:#0b0f17;--card:rgba(18,24,38,.88);--ln:rgba(148,163,184,.14);--ln2:rgba(148,163,184,.26);--tx:#e7ecf5;--mu:#8e9ab0;--dm:#7f8ba2;--ac:#ff5c8a;--ac2:#ff9a6b;--cy:#38bdf8;--ok:#34d399;--wn:#fbbf24;--bd:#f87171;--trk:rgba(148,163,184,.2);--mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;touch-action:manipulation;padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 45% at 88% -8%,rgba(255,92,138,.16),transparent 70%),radial-gradient(60% 40% at -8% 108%,rgba(56,189,248,.09),transparent 70%)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+
+header{position:sticky;top:0;z-index:20;background:rgba(11,15,23,.84);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border-bottom:1px solid var(--ln);padding-top:env(safe-area-inset-top)}
+.bar,.tabs,main,.dh,.dg{max-width:1100px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-top:10px;padding-bottom:8px}
+.brand{order:1;display:flex;align-items:center;gap:9px;margin-right:auto;min-width:0}
+.logo{width:30px;height:30px;stroke:none}
+h1{margin:0;font-size:16px;font-weight:650;letter-spacing:.01em;white-space:nowrap}
+.ver{font:600 11px var(--mono);color:var(--cy);border:1px solid rgba(56,189,248,.35);background:rgba(56,189,248,.08);padding:1px 6px;border-radius:6px}
+.acts{order:2;display:flex;gap:6px}
+.brk{order:3;flex-basis:100%;height:0}
+.pill{order:4;margin-right:auto;display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 11px 0 10px;border-radius:999px;border:1px solid var(--ln2);background:rgba(255,255,255,.03);font-size:12.5px;white-space:nowrap;min-width:0;overflow:hidden}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--dm);flex:none}
+.pill[data-t=ok]{border-color:rgba(52,211,153,.38)}.pill[data-t=ok] i{background:var(--ok);box-shadow:0 0 0 3px rgba(52,211,153,.18)}
+.pill[data-t=warn]{border-color:rgba(251,191,36,.38)}.pill[data-t=warn] i{background:var(--wn);box-shadow:0 0 0 3px rgba(251,191,36,.16)}
+.pill[data-t=bad]{border-color:rgba(248,113,113,.45)}.pill[data-t=bad] i{background:var(--bd);box-shadow:0 0 0 3px rgba(248,113,113,.18)}
+.pill[data-t=idle]{color:var(--mu)}.pill[data-t=idle] i{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+.tg{order:5;display:flex;gap:14px}
+.narrow{display:none}
+@media(min-width:900px){.brk{display:none}.brand{margin-right:4px}.pill{order:2}.tg{order:3}.acts{order:4}}
+@media(max-width:559px){.wide{display:none}.narrow{display:inline}.bar{column-gap:8px}.brand{gap:7px}.logo{width:26px;height:26px}h1{font-size:15px}.acts .btn{padding:0 9px;gap:5px}}
+@media(max-width:400px){.bar{column-gap:6px}h1{font-size:14.5px}.ver{font-size:10px;padding:1px 4px}.acts .btn{padding:0 8px;gap:4px;font-size:12.5px}.tg{gap:10px}.sw{gap:5px}.sw span{width:30px;height:18px}.sw span::after{width:14px;height:14px}.sw input:checked+span::after{transform:translateX(12px)}.pill{padding:0 9px 0 8px;gap:6px}}
+
+.sw{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--mu);cursor:pointer;user-select:none;-webkit-user-select:none;white-space:nowrap}
+.sw input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.sw span{position:relative;width:34px;height:20px;border-radius:20px;background:rgba(148,163,184,.25);transition:background .2s}
+.sw span::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#cbd5e1;transition:transform .2s}
+.sw input:checked+span{background:var(--ac)}
+.sw input:checked+span::after{transform:translateX(14px);background:#fff}
+.sw input:checked~b{color:var(--tx)}
+.sw b{font-weight:600}
+.sw input:focus-visible+span{outline:2px solid var(--cy);outline-offset:2px}
+
+.btn{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--ln2);background:rgba(255,255,255,.04);font-size:13px;font-weight:600;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.btn:hover{background:rgba(255,255,255,.08)}
+.btn .dot{display:none;position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:var(--ac);border:2px solid var(--bg)}
+.save.dirty{border-color:rgba(255,92,138,.6);background:rgba(255,92,138,.13);color:#ffd3df}
+.save.dirty .dot{display:block}
+.rst.arm{border-color:var(--bd);background:rgba(248,113,113,.18);color:#fecaca}
+
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 13px;border-radius:999px;border:1px solid var(--ln);background:rgba(255,255,255,.03);color:var(--mu);font-size:13px;font-weight:600;transition:background .15s,color .15s,border-color .15s}
+.tab:hover{color:var(--tx)}
+.tab.on{color:#fff;background:rgba(255,92,138,.16);border-color:rgba(255,92,138,.55)}
+.tab em{font:600 10.5px/16px var(--mono);font-style:normal;color:var(--ac);background:rgba(255,92,138,.14);padding:0 5px;border-radius:8px}
+.tab em:empty{display:none}
+.tab.on em{color:#fff;background:rgba(255,92,138,.4)}
+
+main{padding-top:14px}
+.mock{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:12px;padding:8px 12px;border-radius:12px;border:1px dashed rgba(56,189,248,.5);background:rgba(56,189,248,.07);font-size:12.5px;color:var(--mu)}
+.mock b{color:var(--cy)}
+.mock select{margin-left:auto;height:28px;border-radius:8px;border:1px solid var(--ln2);background:#111827;padding:0 8px;font-size:12.5px}
+.note{margin:0 0 12px;padding:9px 12px;border-radius:12px;border:1px solid rgba(251,191,36,.3);background:rgba(251,191,36,.07);color:#fde7b0;font-size:12.5px}
+.note.bad{border-color:rgba(248,113,113,.38);background:rgba(248,113,113,.08);color:#fecaca}
+.note.info{border-color:rgba(56,189,248,.3);background:rgba(56,189,248,.06);color:#cbe9fb}
+.off #secs{opacity:.55}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:2px 16px 6px;margin-bottom:14px;box-shadow:0 12px 32px -20px rgba(0,0,0,.9)}
+.card h2{display:flex;align-items:baseline;gap:8px;margin:0;padding:12px 0 8px;font-size:15px;font-weight:650;border-bottom:1px solid var(--ln)}
+.card h2 i{font-style:normal;font-size:11.5px;font-weight:500;color:var(--dm);letter-spacing:.02em}
+.card h2 em{margin-left:auto;font:500 11.5px var(--mono);font-style:normal;color:var(--dm)}
+.card h2 em.m{color:var(--ac)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));column-gap:28px}
+.row{padding:10px 0 6px;border-bottom:1px solid rgba(148,163,184,.07)}
+.rh{display:flex;align-items:center;gap:6px;min-width:0}
+.rh label{display:flex;align-items:baseline;gap:6px;min-width:0;overflow:hidden;white-space:nowrap}
+.rh b{font-size:13.5px;font-weight:600}
+.rh label i{font-style:normal;font-size:11.5px;color:var(--dm);overflow:hidden;text-overflow:ellipsis}
+.chip,.na{flex:none;font-size:10.5px;line-height:16px;padding:0 6px;border-radius:6px;white-space:nowrap}
+.chip{color:var(--cy);background:rgba(56,189,248,.1)}
+.na{display:none;color:var(--wn);background:rgba(251,191,36,.13)}
+.row.miss .na{display:inline}
+.row.miss label,.row.miss .rc{opacity:.42}
+.rh code{flex:none;font:10.5px var(--mono);color:var(--dm)}
+.rh output{margin-left:auto;flex:none;min-width:54px;text-align:right;font:600 13px var(--mono);font-variant-numeric:tabular-nums;color:var(--mu);cursor:default;user-select:none;-webkit-user-select:none}
+.row.mod output{color:var(--ac)}
+.rc{display:flex;align-items:center;gap:6px;margin-top:2px}
+.ib{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border-radius:8px;border:1px solid var(--ln);background:rgba(255,255,255,.03);color:var(--mu);font-size:16px;line-height:1}
+.ib:hover{color:var(--tx);border-color:var(--ln2)}
+.ib:active{background:rgba(255,92,138,.16)}
+.ib:disabled{opacity:.28;cursor:default;background:none}
+.ib svg{width:13px;height:13px}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:28px;margin:0 4px;background:none;cursor:pointer;--lo:0;--hi:0}
+input[type=range]:focus-visible{outline:none}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--trk) calc(9px + (100% - 18px)*var(--lo)),var(--ac) 0 calc(9px + (100% - 18px)*var(--hi)),var(--trk) 0)}
+input[type=range]::-moz-range-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--trk) calc(9px + (100% - 18px)*var(--lo)),var(--ac) 0 calc(9px + (100% - 18px)*var(--hi)),var(--trk) 0)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,92,138,.3),0 2px 6px rgba(0,0,0,.5);transition:box-shadow .15s}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,92,138,.3),0 2px 6px rgba(0,0,0,.5)}
+input[type=range]:active::-webkit-slider-thumb{box-shadow:0 0 0 8px rgba(255,92,138,.24),0 2px 6px rgba(0,0,0,.5)}
+input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px var(--cy)}
+input[type=range]:focus-visible::-moz-range-thumb{box-shadow:0 0 0 4px var(--cy)}
+
+.diag{position:fixed;left:0;right:0;bottom:0;z-index:15;background:rgba(10,13,21,.93);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
+.dh{display:flex;align-items:center;gap:10px;width:100%;height:40px;border:0;background:none;color:var(--mu);font-size:12px;text-align:left}
+.dh b{color:var(--tx);font-weight:600}
+.dh span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono)}
+.dh svg{transition:transform .2s}
+.diag.open .dh svg{transform:rotate(180deg)}
+.dg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px 18px;max-height:45vh;overflow:auto;padding-top:2px;padding-bottom:14px}
+.dg div{display:flex;flex-direction:column;min-width:0;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--ln)}
+.dg span{font-size:11px;color:var(--dm)}
+.dg code{font:12.5px var(--mono);color:var(--tx);overflow-wrap:anywhere}
+.toast{position:fixed;left:50%;bottom:calc(54px + env(safe-area-inset-bottom));z-index:30;max-width:calc(100% - 32px);padding:9px 14px;border-radius:12px;border:1px solid var(--ln2);background:rgba(22,30,46,.97);font-size:13px;box-shadow:0 12px 30px -10px rgba(0,0,0,.85);opacity:0;transform:translate(-50%,10px);pointer-events:none;transition:opacity .2s,transform .2s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.bad{border-color:rgba(248,113,113,.5);color:#fecaca}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v11m-4.5-4.5L12 14l4.5-4.5M4 17v3h16v-3"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5m0-5v5h5"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+</svg>
+<header>
+<div class="bar">
+<div class="brand">
+<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc46b"/><stop offset="1" stop-color="#ff5c8a"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="#161d2e"/><circle cx="16" cy="17" r="9" fill="url(#sun)"/><path d="M5 19.5h22M6.5 23h19M9 26.5h14" stroke="#161d2e" stroke-width="1.7"/></svg>
+<h1>Lucia 身材精调</h1><span class="ver" id="ver">v1.2.0</span>
+</div>
+<div class="acts">
+<button class="btn save" id="save" type="button" title="写入 /data/mandy-face/config.txt"><svg><use href="#i-save"/></svg><span>保存<span class="wide">到 PS5</span></span><i class="dot"></i></button>
+<button class="btn rst" id="reset" type="button" title="所有滑块恢复默认并还原 Lucia 原始身材"><svg><use href="#i-undo"/></svg><span id="rstL">重置<span class="wide">原版</span></span></button>
+</div>
+<i class="brk"></i>
+<div class="pill" id="pill" data-t="idle" role="status"><i></i><span class="wide" id="pillL">正在连接 PS5…</span><span class="narrow" id="pillS">连接中</span></div>
+<div class="tg">
+<label class="sw"><input type="checkbox" id="bodyOn"><span></span><b>身材生效</b></label>
+<label class="sw"><input type="checkbox" id="faceOn"><span></span><b>Mandy 换脸</b></label>
+</div>
+</div>
+<nav class="tabs" id="tabs" aria-label="分类"></nav>
+</header>
+<main>
+<div class="mock" id="mock" hidden><b>离线预览模式</b><span>本地模拟 /api/* 接口，不连接 PS5</span><select id="mockSel" aria-label="模拟状态"></select></div>
+<p class="note" id="note" hidden></p>
+<div id="secs"></div>
+</main>
+<footer class="diag" id="diag">
+<button class="dh" id="diagBtn" type="button" aria-expanded="false"><b>诊断</b><span id="diagSum">等待 /api/status</span><svg><use href="#i-up"/></svg></button>
+<div class="dg" id="diagGrid" hidden></div>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const MOCK = location.protocol === 'file:' || /[?&]mock=1(&|$)/.test(location.search);
+const STEP = 5, THROTTLE = 80, POLL_MS = 1200, TIMEOUT = 4000;
+
+/* 全身三项 [键, 中文, English, 最小, 最大, 默认] —— BODY_MORPH_RE.md §2.4 S / W0 / W1 */
+const WB = [
+  ['body_size', '身体比例', 'Body Size', 100, 200, 100],
+  ['body_fat', '全身体脂', 'Body Fat', -100, 120, 0],
+  ['body_muscle', '全身肌肉', 'Body Muscle', -40, 120, 0]
+];
+/* F00–F35 [中文, English, 组: 0 = 体脂组 W0, 1 = 肌肉组 W1, 2 = 独立, 最小]；最大均为 150，默认 0 */
+const FC = [
+  ['胸部脂肪', 'Chest Fat', 0, -100],
+  ['胸肌', 'Chest Muscle', 1, -50],
+  ['胸部大小', 'Breast Size', 2, -100],
+  ['乳房高度', 'Breast Height', 2, -100],
+  ['胸部间距', 'Breast Spacing', 2, -100],
+  ['胸部圆度', 'Breast Roundness', 2, -100],
+  ['乳沟', 'Cleavage', 2, -100],
+  ['胸廓高度', 'Chest Height', 2, -100],
+  ['腹部脂肪', 'Belly Fat', 0, -100],
+  ['腹肌', 'Belly Muscle', 1, -50],
+  ['腹部圆度', 'Belly Roundness', 2, -50],
+  ['侧腰脂肪', 'Love Handles', 0, -100],
+  ['侧腰肌肉', 'Love Handles Muscle', 1, -50],
+  ['髋部脂肪', 'Hip Fat', 0, -100],
+  ['髋部肌肉', 'Hip Muscle', 1, -50],
+  ['髋宽', 'Hip Width', 2, -50],
+  ['髋部高度', 'Hip Height', 2, -100],
+  ['臀部脂肪', 'Butt Fat', 0, -100],
+  ['臀肌', 'Butt Muscle', 1, -50],
+  ['臀部大小', 'Butt Size', 2, -50],
+  ['大腿脂肪', 'Thigh Fat', 0, -100],
+  ['大腿肌肉', 'Thigh Muscle', 1, -50],
+  ['小腿脂肪', 'Calf Fat', 0, -100],
+  ['小腿肌肉', 'Calf Muscle', 1, -50],
+  ['肩部脂肪', 'Shoulder Fat', 0, -100],
+  ['肩部肌肉', 'Shoulder Muscle', 1, -50],
+  ['上臂脂肪', 'Upper Arm Fat', 0, -100],
+  ['上臂肌肉', 'Upper Arm Muscle', 1, -50],
+  ['肱二头肌', 'Biceps', 1, -50],
+  ['肱三头肌', 'Triceps', 1, -50],
+  ['前臂脂肪', 'Forearm Fat', 0, -100],
+  ['前臂肌肉', 'Forearm Muscle', 1, -50],
+  ['背部脂肪', 'Back Fat', 0, -100],
+  ['背肌', 'Back Muscle', 1, -50],
+  ['颈部脂肪', 'Neck Fat', 0, -100],
+  ['颈部肌肉', 'Neck Muscle', 1, -50]
+];
+
+const CH = {}, KEYS = [];
+for (const [k, cn, en, min, max, def] of WB) { CH[k] = {k, cn, en, min, max, def, g: -1, i: -1}; KEYS.push(k); }
+FC.forEach(([cn, en, g, min], i) => { const k = 'f' + String(i).padStart(2, '0'); CH[k] = {k, cn, en, min, max: 150, def: 0, g, i}; KEYS.push(k); });
+const GRP = {body_fat: KEYS.filter(k => CH[k].g === 0), body_muscle: KEYS.filter(k => CH[k].g === 1)};
+const fk = (a, b) => KEYS.slice(3 + a, 3 + b);
+const SEC = [
+  ['whole', '全身', 'Whole Body', KEYS.slice(0, 3)],
+  ['chest', '胸部', 'Chest', fk(0, 8)],
+  ['belly', '腰腹', 'Belly & Waist', fk(8, 13)],
+  ['hips', '臀髋', 'Hips & Butt', fk(13, 20)],
+  ['legs', '腿部', 'Legs', fk(20, 24)],
+  ['arms', '肩臂', 'Arms & Shoulders', fk(24, 32)],
+  ['back', '背颈', 'Back & Neck', fk(32, 36)]
+];
+const TABS = [['quick', '重点常用', ['whole', 'chest', 'belly', 'hips']]]
+  .concat(SEC.map(s => [s[0], s[1], [s[0]]]), [['all', '全部', SEC.map(s => s[0])]]);
+
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const hex = x => typeof x === 'number' ? x >>> 0 : (parseInt(x, 16) >>> 0) || 0;
+const sv = v => v == null || v === '' ? '—' : String(v);
+const fmt = (c, v) => (c.k === 'body_size' ? '' : v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '%';
+const live = s => !!s && s.ped_state === 'lucia_ready';
+
+/* ---------- 状态 ----------
+ * pend[k]：该键最新一次本地编辑的修订号，直到携带此修订号的 /api/body 成功回包才删除。
+ * 仍在 pend 中的键不接受任何轮询或回包覆盖。hold[x]：开关请求的在途计数。 */
+const vals = {}, pend = {}, hold = {}, R = {}, secEl = {}, secCnt = {};
+KEYS.forEach(k => { vals[k] = CH[k].def; });
+let S = null, dragKey = null, rev = 0, fails = 0, lastErr = '', lastNet = false, rtt = 0, busy = 0, lane = Promise.resolve(),
+  pollT = 0, polling = 0, toastT = 0, rstT = 0, resetting = 0, saving = 0;
+const Q = {timer: 0, busy: 0, last: -1e9, retryAt: 0, err: '', tries: 0, waiters: []};
+
+/* ---------- 构建界面 ---------- */
+function rowHTML(c) {
+  const chip = GRP[c.k] ? `联动 ${GRP[c.k].length} 项` : c.g === 0 ? '体脂组' : c.g === 1 ? '肌肉组' : '';
+  return `<div class="row" data-k="${c.k}"><div class="rh"><label for="r_${c.k}"><b>${c.cn}</b><i>${c.en}</i></label>` +
+    (chip ? `<span class="chip">${chip}</span>` : '') + (c.i >= 0 ? `<span class="na">通道缺失</span><code>${c.k}</code>` : '') +
+    `<output title="双击复位"></output></div><div class="rc">` +
+    `<button class="ib" type="button" data-d="-1" aria-label="${c.cn} 减少 ${STEP}%">−</button>` +
+    `<input type="range" id="r_${c.k}" min="${c.min}" max="${c.max}" step="1" value="${c.def}">` +
+    `<button class="ib" type="button" data-d="1" aria-label="${c.cn} 增加 ${STEP}%">+</button>` +
+    `<button class="ib z" type="button" data-z="1" title="复位到 ${fmt(c, c.def)}" aria-label="${c.cn} 复位"><svg><use href="#i-undo"/></svg></button></div></div>`;
+}
+$('secs').innerHTML = SEC.map(([id, cn, en, ks]) =>
+  `<section class="card" id="s_${id}"><h2>${cn}<i>${en}</i><em id="c_${id}"></em></h2><div class="grid">${ks.map(k => rowHTML(CH[k])).join('')}</div></section>`).join('');
+KEYS.forEach(k => { const rng = $('r_' + k), row = rng.closest('.row'); R[k] = {row, rng, out: row.querySelector('output'), z: row.querySelector('.z')}; });
+SEC.forEach(([id]) => { secEl[id] = $('s_' + id); secCnt[id] = $('c_' + id); });
+$('tabs').innerHTML = TABS.map(([id, cn]) => `<button class="tab" type="button" aria-pressed="false" data-t="${id}">${cn}<em></em></button>`).join('');
+const tabBtns = Array.from($('tabs').children);
+
+const DG = [
+  ['PID', s => sv(s.game_pid)],
+  ['ped_state', s => sv(s.ped_state)],
+  ['model_guid', s => sv(s.model_guid)],
+  ['story_key', s => sv(s.story_key)],
+  ['comp_f0 / comp_f1', s => `${sv(s.comp_f0)} / ${sv(s.comp_f1)}`],
+  ['已解析 / 缺失通道', s => `${sv(s.resolved_channels)} / ${sv(s.missing_channels)}`],
+  ['avail_mask hi · lo', s => `${sv(s.avail_mask_hi)} · ${sv(s.avail_mask_lo)}`],
+  ['apply_count', s => sv(s.apply_count)],
+  ['last_status', s => sv(s.last_status)],
+  ['switch_busy / fullswap', s => `${sv(s.switch_busy)} / ${sv(s.fullswap_conflict)}`],
+  ['body_lan / config_dirty', s => `${sv(s.body_lan)} / ${sv(s.config_dirty)}`],
+  ['待写入 / 最近错误', () => `${npend()} 项 / ${Q.err || lastErr || '—'}`],
+  ['往返延迟', () => rtt + ' ms']
+];
+$('diagGrid').innerHTML = DG.map(([l], i) => `<div><span>${l}</span><code id="d${i}">—</code></div>`).join('');
+
+/* ---------- 渲染 ---------- */
+function paint(k) {
+  const c = CH[k], r = R[k], v = vals[k], span = c.max - c.min;
+  if (+r.rng.value !== v) r.rng.value = v;
+  r.out.textContent = fmt(c, v);
+  const o = (c.def - c.min) / span, p = (v - c.min) / span;
+  r.rng.style.setProperty('--lo', Math.min(o, p));
+  r.rng.style.setProperty('--hi', Math.max(o, p));
+  r.rng.setAttribute('aria-valuetext', fmt(c, v));
+  r.row.classList.toggle('mod', v !== c.def);
+  r.z.disabled = v === c.def;
+}
+function paintMask() {
+  /* 只有 lucia_ready 时掩码才表示可写通道；组件未就绪 / 只读模式下掩码为 0 不代表缺失 */
+  const on = live(S) && S.avail_mask_lo != null, lo = hex(S && S.avail_mask_lo), hi = hex(S && S.avail_mask_hi);
+  for (const k of KEYS) {
+    const i = CH[k].i;
+    if (i < 0) continue;
+    const bit = i < 32 ? (lo >>> i) & 1 : (hi >>> (i - 32)) & 1;
+    R[k].row.classList.toggle('miss', on && !bit);
+  }
+}
+function counts() {
+  const m = {};
+  for (const [id, , , ks] of SEC) {
+    const n = ks.filter(k => vals[k] !== CH[k].def).length;
+    m[id] = n;
+    secCnt[id].textContent = n ? `已调 ${n} / ${ks.length}` : `${ks.length} 项`;
+    secCnt[id].className = n ? 'm' : '';
+  }
+  TABS.forEach(([, , secs], i) => { tabBtns[i].lastChild.textContent = secs.reduce((a, s) => a + m[s], 0) || ''; });
+}
+const PED = {
+  lucia_ready: ['ok', s => `Lucia 已就绪 (${sv(s.resolved_channels)}/36 通道)`, s => `已就绪 ${sv(s.resolved_channels)}/36`],
+  not_lucia: ['warn', '当前非 Lucia（已自动保护跳过）', '非 Lucia'],
+  switch_busy: ['warn', '角色切换中（暂停写入）', '切换中'],
+  fullswap_conflict: ['bad', '检测到全身替换冲突（已停用）', '替换冲突'],
+  comp_not_ready: ['idle', 'Lucia 组件加载中（暂不写入）', '组件加载'],
+  fastpath_unavailable: ['warn', '只读诊断模式（直写通道未就绪）', '只读诊断'],
+  waiting_game: ['idle', '等待游戏 / 角色加载', '等待加载']
+};
+const npend = () => Object.keys(pend).length;
+/* 接口只确认配置已更新；是否真正写入游戏取决于守护进程当前状态 */
+const fx = s => !s.body_enabled ? '；「身材生效」未开启，暂不写入游戏' :
+  live(s) ? '' : `；当前状态「${(PED[s.ped_state] || [])[2] || sv(s.ped_state)}」，暂不写入游戏`;
+function renderHeader() {
+  const off = fails >= 2, n = npend();
+  const d = off ? (lastNet ? ['bad', '连接中断 · 正在重试', '已断开'] : ['bad', '守护进程返回错误 · 正在重试', '状态异常']) :
+    !S ? ['idle', '正在连接 PS5…', '连接中'] : PED[S.ped_state] || ['idle', '状态：' + sv(S.ped_state), sv(S.ped_state)];
+  const f = x => typeof x === 'function' ? x(S) : x, pill = $('pill');
+  pill.dataset.t = d[0];
+  pill.title = $('pillL').textContent = f(d[1]);
+  $('pillS').textContent = f(d[2]);
+  if (S) {
+    $('bodyOn').checked = 'body_enabled' in pend ? vals.body_enabled : !!S.body_enabled;
+    if (!hold.face) $('faceOn').checked = !!S.face_enabled;
+    $('ver').textContent = 'v' + (S.version || '1.2.0');
+  }
+  $('save').classList.toggle('dirty', !!(S && S.config_dirty) || n > 0);
+  document.body.classList.toggle('off', off);
+  let t = '', c = 'bad';
+  if (off) t = (lastNet ? '无法连接 PS5 上的 mandy-face-only 守护进程（端口 47999）。请确认载荷正在运行，且本设备与 PS5 处于同一局域网。' :
+    `守护进程连续返回错误（${lastErr}），界面数据可能已过期，正在自动重试。`) + (n ? `另有 ${n} 项修改尚未写入。` : '');
+  else if (n && Q.err) t = `${n} 项修改尚未写入 PS5（${Q.err}），正在自动重试；写入成功前不会保存。`;
+  else if (S) {
+    c = '';
+    if (S.fullswap_conflict) { t = '检测到其他模组的全身替换补丁，为避免冲突已停用身材写入；Mandy 换脸不受影响。'; c = 'bad'; }
+    else if (S.body_lan === false) t = '配置中 body_lan=0：局域网调节已关闭，修改可能被守护进程拒绝。';
+    else if (!S.body_enabled) { t = '「身材生效」已关闭：滑块数值会暂存在守护进程中，打开开关后才写入游戏。'; c = 'info'; }
+    else if (S.ped_state === 'fastpath_unavailable') t = `只读诊断：comp_f0 = ${sv(S.comp_f0)}，comp_f1 = ${sv(S.comp_f1)}，直写通道未就绪，数值暂不会写入游戏。`;
+    else if (live(S) && S.missing_channels > 0) t = `${S.missing_channels} 个通道未能解析，已在列表中标记「通道缺失」；其余通道照常写入。`;
+  }
+  const el = $('note');
+  el.hidden = !t;
+  el.textContent = t;
+  el.className = 'note ' + c;
+}
+function renderDiag() {
+  if (!S) return;
+  DG.forEach(([, f], i) => { $('d' + i).textContent = f(S); });
+  $('diagSum').textContent = `PID ${sv(S.game_pid)} · ${sv(S.resolved_channels)}/36 通道 · 应用 ${sv(S.apply_count)} 次 · ${sv(S.last_status)}`;
+}
+function renderAll() { KEYS.forEach(paint); paintMask(); counts(); renderHeader(); renderDiag(); }
+function toast(msg, bad) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (bad ? ' bad' : '');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { t.className = 'toast' + (bad ? ' bad' : ''); }, bad ? 3600 : 2200);
+}
+
+/* ---------- 网络：单通道串行（守护进程最多 1–2 个并发连接） ---------- */
+function herr(status, msg) { const e = new Error(status ? `${msg}（HTTP ${status}）` : msg); e.status = status; return e; }
+/* 网络错误、5xx、无效 JSON 视为守护进程异常；4xx 表示请求被拒绝但连接正常 */
+const sick = e => !!e.net || !(e.status >= 400 && e.status < 500);
+async function http(m, p, b) {
+  const ac = new AbortController(), t0 = performance.now(), tm = setTimeout(() => ac.abort(), TIMEOUT);
+  let r, txt, j;
+  try {
+    r = await fetch(p, {method: m, cache: 'no-store', signal: ac.signal,
+      headers: b ? {'Content-Type': 'application/json'} : {}, body: b ? JSON.stringify(b) : undefined});
+    txt = await r.text();
+  } catch (e) {
+    const er = new Error(e.name === 'AbortError' ? '请求超时' : '网络不可达');
+    er.net = 1;
+    throw er;
+  } finally { clearTimeout(tm); }
+  rtt = Math.round(performance.now() - t0);
+  try { j = JSON.parse(txt); } catch (e) { j = null; }
+  if (!r.ok) throw herr(r.status, (j && (j.error || j.message)) || 'HTTP 错误');
+  if (!j || typeof j !== 'object') throw herr(0, '响应不是有效 JSON');
+  return j;
+}
+function req(m, p, b, onSend) {
+  busy++;
+  const job = lane.then(() => { if (onSend) onSend(); return (MOCK ? mockApi : http)(m, p, b); });
+  const done = () => { busy--; };
+  lane = job.then(done, done);
+  return job.then(st => { fails = 0; return st; }, e => {
+    if (sick(e)) { fails++; lastErr = e.message; lastNet = !!e.net; }
+    throw e;
+  });
+}
+/* 响应按请求顺序处理；仍在 pend 中（尚未被成功回包确认）的键不被任何快照覆盖 */
+function applyStatus(st) {
+  if (!st || typeof st !== 'object') return;
+  S = st;
+  const v = st.values || {};
+  if (!resetting) for (const k of KEYS)
+    if (!(k in pend) && k !== dragKey && typeof v[k] === 'number') vals[k] = clamp(Math.round(v[k]), CH[k].min, CH[k].max);
+  renderAll();
+}
+/* 拖动合并：同一时刻最多一个 /api/body 在途；相邻两次实际发出间隔 ≥ 80 ms（performance.now 计时，定时器提前触发会再等）；失败后保留并退避重试 */
+function pump() {
+  if (Q.busy || Q.timer || resetting || !npend()) return;
+  const w = Math.max(Q.last + THROTTLE, Q.retryAt) - performance.now();
+  if (w > 0) Q.timer = setTimeout(() => { Q.timer = 0; pump(); }, w);
+  else sendBody();
+}
+function sendBody() {
+  const b = {}, rv = Object.assign({}, pend);
+  for (const k in rv) b[k] = vals[k];
+  if ('body_fat' in b || 'body_muscle' in b) b.propagate_groups = true;
+  Q.busy = 1;
+  req('POST', '/api/body', b, () => { Q.last = performance.now(); }).then(st => {
+    for (const k in rv) if (pend[k] === rv[k]) delete pend[k];
+    Q.err = '';
+    Q.tries = Q.retryAt = 0;
+    applyStatus(st);
+    if ('body_enabled' in rv && !('body_enabled' in pend))
+      toast(st.body_enabled ? '已开启「身材生效」' + fx(st) : '已关闭「身材生效」');
+  }, e => {
+    if (sick(e)) {
+      Q.err = e.message;
+      Q.retryAt = performance.now() + Math.min(1000 * ++Q.tries, 5000);
+      if (Q.tries === 1) toast(`写入失败：${e.message}；${npend()} 项修改将自动重试`, 1);
+    } else {
+      /* 被守护进程拒绝（整包未生效）：放弃这些修改并回到 PS5 当前值 */
+      for (const k in rv) if (pend[k] === rv[k]) {
+        delete pend[k];
+        if (CH[k] && S && S.values && typeof S.values[k] === 'number') vals[k] = S.values[k];
+      }
+      toast(`写入被拒绝：${e.message}，已恢复为 PS5 当前值`, 1);
+      poll();
+    }
+    renderAll();
+    e.body = 1;
+    Q.waiters.splice(0).forEach(w => w.no(e));
+  }).finally(() => { Q.busy = 0; settled(); pump(); });
+}
+/* 保存前：等待点击时刻之前的所有修改被确认；任一写入失败则拒绝 */
+function settled() {
+  const revs = Object.values(pend);
+  Q.waiters = Q.waiters.filter(w => revs.some(r => r <= w.rev) || (w.ok(), false));
+}
+function settle() {
+  if (!npend()) return Promise.resolve();
+  if (Q.retryAt) { Q.retryAt = 0; clearTimeout(Q.timer); Q.timer = 0; }
+  return new Promise((ok, no) => { Q.waiters.push({rev, ok, no}); pump(); });
+}
+function edit(k, v) {
+  const c = CH[k];
+  v = clamp(Math.round(v), c.min, c.max);
+  if (v === vals[k]) return; /* 未改变（含按下未拖动）：不发送，也不动同组分项 */
+  vals[k] = v;
+  pend[k] = ++rev;
+  paint(k);
+  /* 全身体脂 / 肌肉：后端按 max(分项下限, 总值) 联动整组；这里显式带上整组分项，结果与联动一致且不受请求合并顺序影响 */
+  if (GRP[k]) for (const g of GRP[k]) { vals[g] = Math.max(CH[g].min, v); pend[g] = rev; paint(g); }
+  counts();
+  renderHeader();
+  pump();
+}
+function poll() {
+  clearTimeout(pollT);
+  pollT = 0;
+  if (polling || document.hidden) return;
+  if (busy || dragKey || (Q.timer && !Q.err)) { pollT = setTimeout(poll, 300); return; }
+  polling = 1;
+  req('GET', '/api/status').then(applyStatus, () => renderAll()).finally(() => {
+    polling = 0;
+    if (!pollT) pollT = setTimeout(poll, fails ? Math.min(1000 * fails, 5000) : POLL_MS);
+  });
+}
+
+/* ---------- 交互 ---------- */
+const secs = $('secs'), keyOf = el => el.closest('.row').dataset.k;
+secs.addEventListener('pointerdown', e => { if (e.target.type === 'range') dragKey = keyOf(e.target); });
+secs.addEventListener('input', e => { if (e.target.type === 'range') edit(keyOf(e.target), +e.target.value); });
+/* 松手：最后一个值已记入 pend，pump 会在节流间隔后发出（失败则保留重试） */
+function endDrag() { if (dragKey) { dragKey = null; pump(); } }
+secs.addEventListener('change', e => { if (e.target.type === 'range') endDrag(); });
+addEventListener('pointerup', endDrag);
+addEventListener('pointercancel', endDrag);
+secs.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const k = keyOf(b);
+  edit(k, b.dataset.z ? CH[k].def : vals[k] + b.dataset.d * STEP);
+});
+secs.addEventListener('dblclick', e => {
+  const t = e.target;
+  if (t.type === 'range' || t.tagName === 'OUTPUT') { const k = keyOf(t); edit(k, CH[k].def); }
+});
+function setTab(id, user) {
+  const t = TABS.find(x => x[0] === id) || TABS[0];
+  tabBtns.forEach(b => { const on = b.dataset.t === t[0]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  SEC.forEach(([sid]) => { secEl[sid].hidden = !t[2].includes(sid); });
+  try { localStorage.setItem('lb_tab', t[0]); } catch (e) { /* 存储不可用时忽略 */ }
+  if (user && scrollY > 0) scrollTo(0, 0);
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) setTab(b.dataset.t, 1); });
+$('save').onclick = () => {
+  if (saving) return;
+  saving = 1;
+  settle().then(() => req('POST', '/api/save', {})).then(st => {
+    applyStatus(st);
+    toast(MOCK ? '离线预览：仅模拟保存，未写入 PS5' : '已保存到 PS5（/data/mandy-face/config.txt）');
+  }, e => {
+    renderAll();
+    toast((e.body ? '保存已取消：修改未能写入 PS5（' : '保存失败（') + e.message + '）', 1);
+  }).finally(() => { saving = 0; });
+};
+const rstHTML = $('rstL').innerHTML;
+function disarm() { clearTimeout(rstT); $('reset').classList.remove('arm'); $('rstL').innerHTML = rstHTML; }
+$('reset').onclick = () => {
+  if (!$('reset').classList.contains('arm')) {
+    $('reset').classList.add('arm');
+    $('rstL').textContent = '确认重置？';
+    rstT = setTimeout(disarm, 3000);
+    return;
+  }
+  disarm();
+  /* 丢弃未写入的滑块修改（身材生效开关保留）；重置在途期间暂停 /api/body 并忽略旧快照 */
+  for (const k of KEYS) { delete pend[k]; vals[k] = CH[k].def; }
+  if (!npend()) { Q.err = ''; Q.tries = Q.retryAt = 0; }
+  clearTimeout(Q.timer);
+  Q.timer = 0;
+  dragKey = null;
+  resetting++;
+  settled();
+  renderAll();
+  req('POST', '/api/reset', {}).then(st => {
+    resetting--;
+    applyStatus(st);
+    toast('滑块已恢复默认（比例 100%，其余 0）' + fx(st));
+  }, e => {
+    resetting--;
+    toast(`重置失败：${e.message}，正在重新读取 PS5 当前值`, 1);
+    poll();
+  }).finally(pump);
+};
+$('bodyOn').onchange = e => { vals.body_enabled = e.target.checked; pend.body_enabled = ++rev; renderHeader(); pump(); };
+$('faceOn').onchange = e => {
+  const on = e.target.checked, t = hold.face = ++rev;
+  req('POST', '/api/face', {enabled: on ? 1 : 0}).then(st => {
+    if (hold.face === t) delete hold.face;
+    applyStatus(st);
+    if (!hold.face) toast(st.face_enabled ? 'Mandy 换脸已开启' : 'Mandy 换脸已关闭');
+  }, err => {
+    if (hold.face === t) delete hold.face;
+    renderHeader();
+    toast('操作失败：' + err.message, 1);
+  });
+};
+/* 诊断抽屉展开时，为页面底部留出等高空间，避免遮住最后一行 */
+function fitPad() {
+  const h = $('diag').offsetHeight;
+  document.body.style.paddingBottom = h + 20 + 'px';
+  $('toast').style.bottom = h + 14 + 'px';
+}
+function diagSet(open) {
+  $('diag').classList.toggle('open', open);
+  $('diagGrid').hidden = !open;
+  $('diagBtn').setAttribute('aria-expanded', open);
+  fitPad();
+  try { localStorage.setItem('lb_diag', open ? '1' : '0'); } catch (e) { /* 忽略 */ }
+}
+$('diagBtn').onclick = () => diagSet($('diagGrid').hidden);
+if (window.ResizeObserver) new ResizeObserver(fitPad).observe($('diag')); else addEventListener('resize', fitPad);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+
+/* ---------- 离线预览：?mock=1 或 file:// ---------- */
+let mockOff = 0;
+const LUCIA = '0x6B13B6B43F959856', LKEY = '0xD058819F', Z8 = '0x00000000';
+const M = {version: '1.2.0', face_enabled: true, body_enabled: false, body_lan: true, config_dirty: false, apply_count: 0, values: {}}, MA = {};
+KEYS.forEach(k => { M.values[k] = MA[k] = CH[k].def; });
+const MS = [['lucia_ready', 'Lucia 已就绪'], ['missing', 'Lucia · 2 通道缺失'], ['not_lucia', '当前为 Jason'],
+  ['switch_busy', '角色切换中'], ['fullswap_conflict', '全身替换冲突'], ['comp_not_ready', '组件未就绪'],
+  ['fastpath_unavailable', '只读诊断 (comp_f1 = 0)'], ['waiting_game', '等待游戏'], ['offline', '模拟断线'], ['http500', '模拟 HTTP 500']];
+function mockScenario(id) {
+  mockOff = id === 'offline' ? 1 : id === 'http500' ? 2 : 0;
+  /* 与 body_tick() / resolve() 各分支一致：分支未走到的字段保持 0，avail_mask 仅在 lucia_ready 时非 0 */
+  const ready = {lucia_active: true, ped_state: 'lucia_ready', story_key: LKEY, comp_f0: 1, comp_f1: 1,
+    resolved_channels: 36, avail_mask_lo: '0xFFFFFFFF', avail_mask_hi: '0x0000000F'};
+  Object.assign(M, {game_pid: 114, lucia_active: false, ped_state: id, model_guid: LUCIA, story_key: Z8, switch_busy: false,
+    fullswap_conflict: false, comp_f0: 0, comp_f1: 0, resolved_channels: 0, avail_mask_lo: Z8, avail_mask_hi: Z8});
+  if (id === 'lucia_ready' || mockOff) Object.assign(M, ready);
+  if (id === 'missing') Object.assign(M, ready, {resolved_channels: 34, avail_mask_lo: '0xFFBFFBFF'});
+  if (id === 'not_lucia') M.model_guid = '0xFBF1DAE41545B75D';
+  if (id === 'switch_busy') M.switch_busy = true;
+  if (id === 'fullswap_conflict') Object.assign(M, {fullswap_conflict: true, story_key: LKEY});
+  if (id === 'comp_not_ready') Object.assign(M, {lucia_active: true, story_key: LKEY});
+  if (id === 'fastpath_unavailable') Object.assign(M, {lucia_active: true, story_key: LKEY, comp_f0: 1, resolved_channels: 36});
+  if (id === 'waiting_game') Object.assign(M, {game_pid: 0, model_guid: '0x0000000000000000'});
+  mockTick();
+}
+/* body_tick()：仅 lucia_ready 时写入可用通道；每个实际改变的浮点计一次 apply_count（比例为 2 个） */
+function mockTick() {
+  M.missing_channels = 36 - M.resolved_channels;
+  if (M.ped_state !== 'lucia_ready') { M.last_status = M.lucia_active && M.comp_f0 && !M.comp_f1 ? 'read_only' : 'idle'; return; }
+  const lo = hex(M.avail_mask_lo), hi = hex(M.avail_mask_hi);
+  let n = 0, back = 0;
+  for (const k of KEYS) {
+    const i = CH[k].i;
+    if (GRP[k] || (i >= 0 && !((i < 32 ? lo >>> i : hi >>> (i - 32)) & 1))) continue;
+    const t = M.body_enabled ? M.values[k] : CH[k].def;
+    if (t !== MA[k]) { n += i < 0 ? 2 : 1; back = t === CH[k].def; MA[k] = t; }
+  }
+  M.apply_count += n;
+  M.last_status = n ? (back ? 'restored' : 'applied') : M.body_enabled ? 'in_sync' : 'disabled';
+}
+function mockRoute(m, p, b) {
+  const RT = {'/api/status': 'GET', '/api/body': 'POST', '/api/reset': 'POST', '/api/save': 'POST', '/api/face': 'POST'};
+  if (!RT[p]) throw herr(404, 'unknown endpoint');
+  if (RT[p] !== m) throw herr(405, 'wrong method');
+  if (m === 'GET') return mockTick(), M;
+  const v = M.values, bad = () => herr(400, 'invalid JSON or value'), ks = Object.keys(b);
+  if (p === '/api/body') {
+    for (const k of ks) {
+      const x = b[k], c = CH[k], tf = typeof x === 'boolean';
+      if (!(k === 'propagate_groups' ? tf : k === 'body_enabled' ? tf || x === 0 || x === 1 :
+        c && Number.isInteger(x) && x >= c.min && x <= c.max)) throw bad();
+    }
+    if (!ks.some(k => k !== 'propagate_groups')) throw bad();
+    if ('body_enabled' in b) M.body_enabled = !!b.body_enabled;
+    const old = Object.assign({}, v);
+    KEYS.forEach(k => { if (k in b) v[k] = b[k]; });
+    /* 与 body_propagate() 一致：总值改变才联动，同一请求里显式给出的分项不被覆盖 */
+    if (b.propagate_groups) for (const k in GRP) if (v[k] !== old[k]) GRP[k].forEach(g => { if (!(g in b)) v[g] = Math.max(CH[g].min, v[k]); });
+  } else if (p === '/api/face') {
+    if (ks.length !== 1 || (b.enabled !== 0 && b.enabled !== 1)) throw bad();
+    M.face_enabled = b.enabled === 1;
+  } else if (ks.length) throw bad();
+  else if (p === '/api/reset') KEYS.forEach(k => { v[k] = CH[k].def; });
+  M.config_dirty = p !== '/api/save';
+  mockTick();
+  return M;
+}
+function mockApi(m, p, b) {
+  return new Promise((ok, no) => setTimeout(() => {
+    rtt = 0;
+    if (mockOff === 1) { const e = new Error('网络不可达（模拟断线）'); e.net = 1; return no(e); }
+    if (mockOff === 2) return no(herr(500, 'internal error'));
+    try { ok(JSON.parse(JSON.stringify(mockRoute(m, p, b)))); } catch (e) { no(e); }
+  }, 20 + Math.random() * 50));
+}
+
+/* ---------- 启动 ---------- */
+let tab0 = null;
+try { tab0 = localStorage.getItem('lb_tab'); diagSet(localStorage.getItem('lb_diag') === '1'); } catch (e) { diagSet(false); }
+setTab(tab0);
+if (MOCK) {
+  $('mock').hidden = false;
+  document.title = '离线预览 · ' + document.title;
+  $('mockSel').innerHTML = MS.map(([id, l]) => `<option value="${id}">${l}</option>`).join('');
+  $('mockSel').onchange = e => { mockScenario(e.target.value); poll(); };
+  mockScenario(MS[0][0]);
+}
+renderAll();
+poll();
+</script>
+</body>
+</html>

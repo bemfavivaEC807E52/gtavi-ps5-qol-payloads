@@ -5,7 +5,7 @@
 
 /* Target title & binary layout (Grand Theft Auto VI PS5 PPSA38500 v01.002.001) */
 #define MANDY_TITLE_ID             "PPSA38500"
-#define MANDY_PATCH_VERSION        "1.1.0"
+#define MANDY_PATCH_VERSION        "1.2.0"
 
 /* Dedicated console paths & loopback lock port (zero collision with VI-Patch 47991 / mvexport 45941) */
 #define MANDY_DATA_DIR             "/data/mandy-face"
@@ -108,7 +108,7 @@ struct mandy_item_rule {
     uint64_t old_guid_b;    /* +0x18: face normal OR eye albedo */
 };
 
-/* 416-byte (0x1A0) .bss block at 0x0E7C5600 */
+/* 640-byte (0x280) .bss block at 0x0E7C5600 */
 struct mandy_bss_block {
     uint32_t magic;             /* +0x00: MANDY_MAGIC */
     uint32_t enabled;           /* +0x04: 1 = Mandy active, 0 = restore Lucia */
@@ -124,7 +124,7 @@ struct mandy_bss_block {
     uint64_t new_eye_albedo;    /* +0x48 */
     uint64_t id_bitmask64;      /* +0x50 */
     uint64_t lookup_hits;       /* +0x58: matched Lucia item lookups in sub_42DEB0 */
-    struct mandy_item_rule rules[MANDY_RULE_COUNT]; /* +0x60 .. +0x19F */
+    struct mandy_item_rule rules[MANDY_RULE_COUNT]; /* +0x60 .. +0x27F */
 };
 
 typedef char mandy_item_rule_size_check[(sizeof(struct mandy_item_rule) == 0x20) ? 1 : -1];

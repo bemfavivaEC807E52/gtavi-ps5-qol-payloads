@@ -5,10 +5,47 @@ export PATH="/clang64/bin:/usr/bin:$PATH"
 export LLVM_CONFIG="${LLVM_CONFIG:-/clang64/bin/llvm-config}"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SDK="${PS5_PAYLOAD_SDK:?Set PS5_PAYLOAD_SDK to your ps5-payload-sdk directory}"
+SDK="${PS5_PAYLOAD_SDK:-$HERE/../../ps5-veyra-study/ps5-mvfg/toolchain/ps5-payload-sdk}"
+if command -v cygpath >/dev/null; then SDK="$(cygpath -u "$SDK")"; fi
+MODE="${1:---build}"
+case "$MODE" in --build|--test|--host-only) ;; *) echo "Usage: build.sh [--test|--host-only]" >&2; exit 2 ;; esac
 BUILD_DIR="$HERE/build"
 mkdir -p "$BUILD_DIR"
 
+python3 - "$HERE/src/body_ui.html" "$BUILD_DIR/body_ui_html.h" <<'PY'
+import sys
+from pathlib import Path
+
+source, header = map(Path, sys.argv[1:])
+if source.exists():
+    raw = source.read_bytes()
+    if not raw or len(raw) > 48 * 1024:
+        raise SystemExit(f"Invalid body_ui.html length {len(raw)} (expected 1..49152)")
+    print(f"Embedding body_ui.html ({len(raw)} bytes)")
+else:
+    print("Development build only: body_ui.html pending; do not deploy.", file=sys.stderr)
+    raw = b"<!doctype html><title>Lucia</title>Body UI pending"
+with header.open("w", encoding="ascii", newline="\n") as f:
+    f.write("#include <stddef.h>\nstatic const unsigned char body_ui_html[] = {\n")
+    for i in range(0, len(raw), 20):
+        f.write("    " + ",".join(str(b) for b in raw[i:i+20]) + ",\n")
+    f.write("};\nstatic const size_t body_ui_html_len = sizeof(body_ui_html);\n")
+PY
+
+CFLAGS=(-O2 -Wall -Wextra -Werror -I"$HERE/src")
+BODY_SRC=("$HERE/src/body_morph.c" "$HERE/src/body_http.c")
+if [[ "$MODE" != --build ]]; then
+    echo "Running host body and HTTP tests..."
+    "${HOST_CC:-clang}" -std=c11 "${CFLAGS[@]}" "$HERE/tests/test_body_morph.c" \
+        "${BODY_SRC[@]}" -o "$BUILD_DIR/test_body_morph.exe" -lm
+    "$BUILD_DIR/test_body_morph.exe"
+    if [[ "$MODE" == --host-only ]]; then exit 0; fi
+fi
+
+if [[ ! -x "$SDK/bin/prospero-clang" ]]; then
+    echo "Set PS5_PAYLOAD_SDK to your ps5-payload-sdk directory." >&2
+    exit 1
+fi
 echo "[1/3] Assembling & linking cave_42deb0.S at RVA 0x08F6A980..."
 clang --target=x86_64-unknown-none-elf -c "$HERE/src/cave_42deb0.S" -o "$BUILD_DIR/cave_42deb0.o"
 lld -flavor gnu -m elf_x86_64 -T "$HERE/src/cave_42deb0.ld" "$BUILD_DIR/cave_42deb0.o" -o "$BUILD_DIR/cave_42deb0.elf"
@@ -49,7 +86,8 @@ echo "[2/3] Disassembling cave_42deb0.elf..."
 llvm-objdump -d --x86-asm-syntax=intel "$BUILD_DIR/cave_42deb0.elf" > "$BUILD_DIR/cave_42deb0.disasm.txt"
 
 echo "[3/3] Building PS5 companion daemon ELF via prospero-clang..."
-"$SDK/bin/prospero-clang" -O2 -Wall -Wextra -Werror "$HERE/src/mandy_face_only.c" -o "$BUILD_DIR/mandy-face-only.elf"
+"$SDK/bin/prospero-clang" "${CFLAGS[@]}" "$HERE/src/mandy_face_only.c" \
+    "${BODY_SRC[@]}" -o "$BUILD_DIR/mandy-face-only.elf"
 
 ELF_LEN="$(stat -c %s "$BUILD_DIR/mandy-face-only.elf")"
 ELF_SHA="$(sha256sum "$BUILD_DIR/mandy-face-only.elf" | awk '{print $1}')"

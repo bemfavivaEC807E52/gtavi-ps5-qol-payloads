@@ -1,12 +1,6 @@
-/* mandy_face_only.c — Standalone Companion PS5 Daemon ELF for GTA VI (PPSA38500 v01.002.001)
- *
- * Replaces ONLY Lucia's (player_story000_00) face/head and eyes with Mandy's (cs_mandy) across
- * both the global wardrobe PSO (Slot 0) and streamed #kit slots (KitMetaDataStore), while:
- *   - Preserving Lucia's ped archetype, body, full stock wardrobe, and cs_lucia_legacyheadcs;
- *   - Keeping manual/auto saves 100% stock and reversible;
- *   - Coexisting cleanly with VI-Patch (40 FPS, 120 Hz, caves.map), ps5-mvexport, and onionhen;
- *   - Using zero NSFS / RPF file redirections and zero modifications to installed game files.
- */
+/* Mandy Face-Only companion for GTA VI PS5 PPSA38500 01.002.001.
+ * Original wardrobe hook and independently gated Lucia session adjustments.
+ * The sculptor uses no extra game hooks or persistent outfit records. */
 
 #include <arpa/inet.h>
 #include <ctype.h>
@@ -39,6 +33,8 @@
 #include <ps5/mdbg.h>
 
 #include "mandy_patch_spec.h"
+#include "body_morph.h"
+#include "body_http.h"
 #include "../build/cave_42deb0.h"
 
 #define AUTHID_DEBUGGER UINT64_C(0x4800000000010003)
@@ -53,19 +49,7 @@ typedef struct {
 int sceKernelSendNotificationRequest(int, notify_req_t *, size_t, int);
 int sceKernelGetAppInfo(pid_t pid, void *info);
 
-struct daemon_cfg {
-    int  enabled;
-    int  notify;
-    int  unhook_and_exit;
-    char log_path[256];
-};
-
-static struct daemon_cfg g_cfg = {
-    1,
-    1,
-    0,
-    MANDY_DEFAULT_LOG_PATH,
-};
+static struct daemon_cfg g_cfg;
 
 static uint64_t g_dmap = 0;
 static uint64_t g_cr3  = 0;
@@ -139,77 +123,105 @@ static bool raise_debugger_rights(void) {
 /* -------------------------------------------------------------------------
  * Configuration (/data/mandy-face/config.txt)
  * ------------------------------------------------------------------------- */
-static void write_default_config(void) {
-    FILE *f = fopen(MANDY_CONFIG_PATH, "w");
+/* Remember the last observed bytes separately from unsaved LAN edits.
+ * A repeated watcher poll must not revert a drag. Only a new valid disk
+ * snapshot or a successful explicit save supersedes the in-memory version. */
+static char disk_config[BODY_CONFIG_CAP];
+static size_t disk_length;
+static bool disk_known, disk_invalid;
+static bool config_dirty;
+
+static bool atomic_replace(const char *path, const char *data, size_t length) {
+    const char *tmp = MANDY_CONFIG_PATH ".tmp";
+    FILE *f = fopen(tmp, "wb");
     if (!f)
-        return;
-    fprintf(f,
-            "# Mandy Face-Only Companion Daemon (" MANDY_PATCH_VERSION ") for GTA VI (" MANDY_TITLE_ID " v01.002.001)\n"
-            "# enabled=1 : Replace Lucia's head & eyes with Mandy's (keeps Lucia's wardrobe & saves)\n"
-            "# enabled=0 : Live-restore Lucia's stock head & eyes while staying resident\n"
-            "# Create " MANDY_STOP_PATH " or set unhook_and_exit=1 to unhook completely and exit.\n"
-            "enabled=1\n"
-            "notify=1\n"
-            "unhook_and_exit=0\n"
-            "log=" MANDY_DEFAULT_LOG_PATH "\n");
-    fclose(f);
+        return false;
+    bool ok = fwrite(data, 1, length, f) == length && fflush(f) == 0;
+    if (fclose(f) != 0)
+        ok = false;
+    if (ok && rename(tmp, path) == 0)
+        return true;
+    (void)unlink(tmp);
+    return false;
+}
+
+static bool save_config(void) {
+    char text[BODY_CONFIG_CAP];
+    size_t len = body_config_format(&g_cfg, text, sizeof(text));
+    if (!len || disk_invalid) {
+        log_msg("WARNING: save blocked by invalid configuration");
+        return false;
+    }
+    /* Reject a pending external edit (especially a rollback request) rather
+     * than clobbering it between two watcher ticks. */
+    if (disk_known) {
+        char check[BODY_CONFIG_CAP];
+        FILE *f = fopen(MANDY_CONFIG_PATH, "rb");
+        if (!f)
+            return false;
+        size_t n = fread(check, 1, sizeof(check), f);
+        bool same = !ferror(f) && n == disk_length && !memcmp(check, disk_config, n);
+        fclose(f);
+        if (!same || !atomic_replace(MANDY_CONFIG_PATH ".prev", check, n)) {
+            log_msg("WARNING: config changed externally or previous copy could not be saved");
+            return false;
+        }
+    } else if (file_exists(MANDY_CONFIG_PATH)) {
+        return false;
+    }
+    if (!atomic_replace(MANDY_CONFIG_PATH, text, len)) {
+        log_msg("WARNING: atomic save failed (errno=%d)", errno);
+        return false;
+    }
+    memcpy(disk_config, text, len);
+    disk_length = len;
+    disk_known = true;
+    config_dirty = false;
+    return true;
 }
 
 static void reload_config(bool first_load) {
-    if (!file_exists(MANDY_CONFIG_PATH)) {
-        write_default_config();
-        if (first_load)
-            log_msg("created default config at %s", MANDY_CONFIG_PATH);
-    }
-
-    FILE *f = fopen(MANDY_CONFIG_PATH, "r");
-    if (!f)
-        return;
-
-    int new_enabled = g_cfg.enabled;
-    int new_notify  = g_cfg.notify;
-    int new_unhook  = 0;
-    char new_log[256];
-    snprintf(new_log, sizeof(new_log), "%s", g_cfg.log_path);
-
-    char line[384];
-    while (fgets(line, sizeof(line), f)) {
-        char *p = line;
-        while (*p == ' ' || *p == '\t')
-            p++;
-        if (*p == '#' || *p == ';' || *p == '\r' || *p == '\n' || *p == '\0')
-            continue;
-        char *eq = strchr(p, '=');
-        if (!eq)
-            continue;
-        *eq = '\0';
-        char *k_end = eq - 1;
-        while (k_end >= p && (*k_end == ' ' || *k_end == '\t'))
-            *k_end-- = '\0';
-
-        char *v = eq + 1;
-        while (*v == ' ' || *v == '\t')
-            v++;
-        size_t vl = strlen(v);
-        while (vl > 0 && (v[vl - 1] == '\r' || v[vl - 1] == '\n' || v[vl - 1] == ' ' || v[vl - 1] == '\t'))
-            v[--vl] = '\0';
-
-        if (strcasecmp(p, "enabled") == 0) {
-            new_enabled = (atoi(v) != 0) ? 1 : 0;
-        } else if (strcasecmp(p, "notify") == 0) {
-            new_notify = (atoi(v) != 0) ? 1 : 0;
-        } else if (strcasecmp(p, "unhook_and_exit") == 0) {
-            new_unhook = (atoi(v) != 0) ? 1 : 0;
-        } else if (strcasecmp(p, "log") == 0 && vl > 0 && vl < sizeof(new_log)) {
-            snprintf(new_log, sizeof(new_log), "%s", v);
+    FILE *f = fopen(MANDY_CONFIG_PATH, "rb");
+    if (!f) {
+        if (first_load && errno == ENOENT) {
+            if (save_config())
+                log_msg("created defaults at %s", MANDY_CONFIG_PATH);
+        } else if (!disk_invalid) {
+            log_msg("WARNING: config unreadable (errno=%d), keeping active settings", errno);
+            disk_invalid = true;
         }
+        return;
     }
+    char text[BODY_CONFIG_CAP];
+    size_t len = fread(text, 1, sizeof(text), f);
+    bool failed = ferror(f) != 0;
     fclose(f);
-
-    g_cfg.enabled         = new_enabled;
-    g_cfg.notify          = new_notify;
-    g_cfg.unhook_and_exit = new_unhook;
-    snprintf(g_cfg.log_path, sizeof(g_cfg.log_path), "%s", new_log);
+    if (failed || len == sizeof(text)) {
+        if (!disk_invalid)
+            log_msg("WARNING: config unreadable or too large, keeping active settings");
+        disk_invalid = true;
+        return;
+    }
+    if (disk_known && len == disk_length && !memcmp(text, disk_config, len) && !disk_invalid)
+        return;
+    enum body_config_result result = body_config_parse(&g_cfg, text, len);
+    if (result == BODY_CONFIG_INVALID) {
+        if (!disk_invalid)
+            log_msg("WARNING: invalid config, keeping the last valid snapshot");
+        disk_invalid = true;
+        return;
+    }
+    memcpy(disk_config, text, len);
+    disk_known = true;
+    disk_invalid = false;
+    disk_length = len;
+    if (result == BODY_CONFIG_IGNORED) {
+        log_msg("config contains no recognized settings, keeping active settings");
+        return;
+    }
+    config_dirty = false;
+    log_msg("config accepted: face=%d body=%d lan=%d port=%d",
+            g_cfg.enabled, g_cfg.body_enabled, g_cfg.body_lan, g_cfg.body_port);
 }
 
 /* -------------------------------------------------------------------------
@@ -806,17 +818,161 @@ static void write_pid_file(void) {
     }
 }
 
-/* Stagger past vi-patch.elf (~+180 ms), ps5upload cheats (~+360 ms), and ps5-mvexport-auto's
- * early gpumem+1116p writes (~+580 ms), then install our .text cave BEFORE ps5-mvexport.elf
- * runs m3b3c (+15..25 s) and BEFORE gameplay ticks mod[0] on the shared 0x8F68000..0x8F6BFFF page. */
-static void stagger_early_boot(pid_t pid, uint64_t base) {
-    (void)base;
-    for (int i = 0; i < 18; i++) {
-        if (!pid_alive(pid))
-            return;
-        sleep_ms(100);
+static uint64_t now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
+}
+
+static struct {
+    pid_t pid;
+    uint64_t base, install_at;
+    bool installed, slot0_swept;
+    int face_enabled;
+    uint32_t slots;
+} game;
+
+static struct body_session body;
+static int write_body_float(int pid, uint64_t address, float value) {
+    if (pid != game.pid || !game.installed || (address & 3u))
+        return -1;
+    /* Use a single data write. Prefer phys_rw (matching mem_write_verified) because
+     * PS5 RAGE direct-memory heap pages (0x10_xxxx_xxxx) reject mdbg_copyin;
+     * fall back to mdbg_copyin if CR3/dmap is unavailable. Never retry through a stale address. */
+    if (phys_rw(pid, address, &value, sizeof(value), true) == 0)
+        return 0;
+    return mdbg_copyin(pid, &value, (intptr_t)address, sizeof(value));
+}
+
+static const struct body_io body_io = {.read = mem_read, .write_float = write_body_float};
+
+static void sample_body(void) {
+    struct body_status before = body.status;
+    body_tick(&body, &body_io, game.installed ? game.pid : 0, game.base, &g_cfg);
+    struct body_status *st = &body.status;
+    if (!game.installed && game.pid > 0) {
+        st->game_pid = game.pid;
+        st->last_status = game.install_at ? "waiting_install" : "patch_unavailable";
     }
-    log_msg("early boot stagger complete (+1800 ms); installing .text cave before ps5-mvexport/gameplay");
+    if (!before.ped_state || before.game_pid != st->game_pid ||
+        strcmp(before.ped_state, st->ped_state) || before.component != st->component ||
+        before.comp_f0 != st->comp_f0 || before.comp_f1 != st->comp_f1 ||
+        before.resolved_channels != st->resolved_channels || before.avail_mask != st->avail_mask ||
+        before.descriptor_count != st->descriptor_count || before.model_guid != st->model_guid ||
+        before.story_key != st->story_key ||
+        (strcmp(before.last_status, st->last_status) &&
+         (strstr(st->last_status, "failed") || strstr(st->last_status, "error") ||
+          !strcmp(st->last_status, "invalid_scale") ||
+          !strcmp(st->last_status, "binding_changed")))) {
+        log_msg("body pid=%d state=%s guid=%016llX story=%08X C=%#llx comp_f0=%u comp_f1=%u "
+                "N0=%u resolved=%u/36 avail=%09llX writes=%llu status=%s",
+                st->game_pid, st->ped_state, (unsigned long long)st->model_guid, st->story_key,
+                (unsigned long long)st->component, st->comp_f0, st->comp_f1, st->descriptor_count,
+                st->resolved_channels, (unsigned long long)st->avail_mask,
+                (unsigned long long)st->apply_count, st->last_status);
+    }
+}
+
+static bool catalog_loaded(void) {
+    uint64_t ptr = 0;
+    struct rage_item_slot slot;
+    return mem_read(game.pid, game.base + MANDY_SLOTS_PTR_RVA, &ptr, sizeof(ptr)) == 0 &&
+           valid_user_ptr(ptr) && mem_read(game.pid, ptr, &slot, sizeof(slot)) == 0 &&
+           slot.is_loaded == 1 && slot.items_count >= 1000;
+}
+
+static void sync_face(bool poll_slots) {
+    bool changed = game.face_enabled != g_cfg.enabled;
+    if (!changed && !poll_slots)
+        return;
+    if (changed) {
+        uint32_t enable = g_cfg.enabled ? 1u : 0u;
+        if (mem_write_verified(game.pid, game.base + MANDY_BSS_RVA +
+                               offsetof(struct mandy_bss_block, enabled), &enable,
+                               sizeof(enable), "bss_toggle") != 0)
+            return;
+        game.face_enabled = g_cfg.enabled;
+    }
+
+    uint32_t count = 0;
+    (void)mem_read(game.pid, game.base + MANDY_SLOTS_COUNT_RVA, &count, sizeof(count));
+    bool newly_ready = !game.slot0_swept && count && catalog_loaded();
+    if (newly_ready)
+        game.slot0_swept = true;
+    if (changed || newly_ready || (game.slot0_swept && count && count != game.slots)) {
+        uint32_t seen = 0;
+        int swept = sweep_wardrobe_slots(game.pid, game.base, g_cfg.enabled != 0, &seen);
+        game.slots = count;
+        log_msg("face %s enabled=%d swept=%d slots=%u",
+                changed ? "toggle" : "catalog update", g_cfg.enabled, swept, seen);
+        if (changed)
+            send_notify("%s", g_cfg.enabled ? "Enabled live" : "Disabled live (stock Lucia restored)");
+    }
+}
+
+static void apply_live(void) {
+    if (game.installed) {
+        if (!pid_alive(game.pid)) {
+            game.installed = false;
+            game.pid = 0;
+        } else {
+            sync_face(false);
+        }
+    }
+    sample_body();
+}
+
+static const struct body_http_api api = {
+    .cfg = &g_cfg, .status = &body.status, .dirty = &config_dirty,
+    .save = save_config, .apply = apply_live
+};
+
+/* Preserve the original 1800 ms startup stagger without sleeping through
+ * HTTP, STOP or TAKEOVER. The 500 ms watcher cadence is independent of I/O. */
+static void watch_game(uint64_t now) {
+    pid_t pid = find_gta_pid();
+    if (pid <= 0)
+        pid = 0;
+    if (pid != game.pid) {
+        if (game.pid > 0)
+            log_msg("GTA VI (pid=%d) no longer active", (int)game.pid);
+        memset(&game, 0, sizeof(game));
+        g_cr3_pid = -1;
+        if (pid && (game.base = find_eboot_base(pid)) != 0) {
+            game.pid = pid;
+            game.install_at = now + 1800;
+            log_msg("detected GTA VI (%s) pid=%d eboot_base=%#llx",
+                    MANDY_TITLE_ID, (int)pid, (unsigned long long)game.base);
+        }
+    }
+    if (game.install_at && now >= game.install_at) {
+        game.install_at = 0;
+        if (pid_alive(game.pid)) {
+            game.installed = install_or_sync_patch(game.pid, game.base, g_cfg.enabled);
+            game.face_enabled = g_cfg.enabled;
+            if (game.installed) {
+                (void)mem_read(game.pid, game.base + MANDY_SLOTS_COUNT_RVA,
+                               &game.slots, sizeof(game.slots));
+                game.slot0_swept = game.slots && catalog_loaded();
+            }
+        }
+    } else if (game.installed) {
+        sync_face(true);
+    }
+    sample_body();
+}
+
+static void update_listener(void) {
+    static int previous = -1;
+    int port = g_cfg.body_lan ? g_cfg.body_port : 0;
+    if (body_http_listen(port) < 0) {
+        if (previous != -2)
+            log_msg("WARNING: cannot listen on TCP %d (errno=%d), watcher continues", port, errno);
+        previous = -2;
+    } else if (port != previous) {
+        log_msg("body HTTP %s (TCP %d)", port ? "listening" : "disabled", port);
+        previous = port;
+    }
 }
 
 int main(int argc, char **argv) {
@@ -838,21 +994,7 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    /* Rotate previous log cleanly */
-    struct stat st;
-    if (stat(MANDY_DEFAULT_LOG_PATH, &st) == 0 && st.st_size > 0)
-        (void)rename(MANDY_DEFAULT_LOG_PATH, MANDY_PREV_LOG_PATH);
-
-    reload_config(true);
-
-    /* Clear stale stop marker / unhook_and_exit flag before starting fresh */
-    if (file_exists(MANDY_STOP_PATH))
-        (void)unlink(MANDY_STOP_PATH);
-    if (g_cfg.unhook_and_exit) {
-        g_cfg.unhook_and_exit = 0;
-        write_default_config();
-    }
-
+    body_config_defaults(&g_cfg);
     int lock_sock = acquire_lock_socket();
     if (lock_sock < 0) {
         log_msg("ABORT: could not bind loopback lock port UDP %d (errno=%d)", MANDY_LOCK_PORT, errno);
@@ -860,156 +1002,86 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    /* The previous daemon has relinquished both its body state and lock. */
+    struct stat st;
+    if (stat(MANDY_DEFAULT_LOG_PATH, &st) == 0 && st.st_size > 0)
+        (void)rename(MANDY_DEFAULT_LOG_PATH, MANDY_PREV_LOG_PATH);
+    reload_config(true);
+    if (file_exists(MANDY_STOP_PATH))
+        (void)unlink(MANDY_STOP_PATH);
+    if (g_cfg.unhook_and_exit) {
+        g_cfg.unhook_and_exit = 0;
+        if (!save_config()) {
+            log_msg("ABORT: could not clear stale stop flag without losing configuration");
+            close(lock_sock);
+            return 1;
+        }
+    }
+
     write_pid_file();
     log_msg("mandy-face-only v%s resident (pid=%d, udp_lock=%d, enabled=%d)",
             MANDY_PATCH_VERSION, (int)getpid(), MANDY_LOCK_PORT, g_cfg.enabled);
-
-    pid_t    active_pid        = -1;
-    uint64_t active_base       = 0;
-    bool     patch_installed   = false;
-    bool     slot0_swept       = false;
-    int      applied_enabled   = -1;
-    uint32_t last_slots_count  = 0;
-    bool     stop_unhook       = false;
-    bool     quiet_takeover    = false;
-
-    while (true) {
-        struct pollfd pfd = {lock_sock, POLLIN, 0};
-        if (poll(&pfd, 1, 500) > 0 && (pfd.revents & POLLIN)) {
+    bool takeover = false;
+    uint64_t next_watch = 0;
+    for (;;) {
+        uint64_t now = now_ms();
+        if (now >= next_watch) {
+            if (file_exists(MANDY_STOP_PATH))
+                break;
+            reload_config(false);
+            if (g_cfg.unhook_and_exit)
+                break;
+            update_listener();
+            watch_game(now);
+            next_watch = now_ms() + 500;
+            if (game.install_at && game.install_at < next_watch)
+                next_watch = game.install_at;
+        }
+        struct pollfd fds[1 + BODY_HTTP_FDS] = {{lock_sock, POLLIN, 0}};
+        now = now_ms();
+        int timeout = next_watch > now ? (int)(next_watch - now) : 0;
+        body_http_prepare(fds + 1, now, &timeout);
+        if (poll(fds, 1 + BODY_HTTP_FDS, timeout) < 0) {
+            if (errno != EINTR) {
+                log_msg("WARNING: watcher poll failed (errno=%d)", errno);
+                sleep_ms(50);
+            }
+            continue;
+        }
+        if (fds[0].revents & POLLIN) {
             char cmd[64] = {0};
-            ssize_t n = recv(lock_sock, cmd, sizeof(cmd) - 1, 0);
-            if (n > 0) {
-                if (strncmp(cmd, "STOP", 4) == 0) {
-                    stop_unhook = true;
+            if (recv(lock_sock, cmd, sizeof(cmd) - 1, 0) > 0) {
+                if (strcmp(cmd, "STOP") == 0)
                     break;
-                }
-                if (strncmp(cmd, "TAKEOVER", 8) == 0) {
-                    quiet_takeover = true;
+                if (strcmp(cmd, "TAKEOVER") == 0) {
+                    takeover = true;
                     break;
                 }
             }
         }
-
-        if (file_exists(MANDY_STOP_PATH)) {
-            stop_unhook = true;
-            break;
-        }
-
-        reload_config(false);
-        if (g_cfg.unhook_and_exit) {
-            stop_unhook = true;
-            break;
-        }
-
-        pid_t gta_pid = find_gta_pid();
-        if (gta_pid <= 0) {
-            if (active_pid > 0) {
-                log_msg("GTA VI (pid=%d) exited; returning to idle watch", (int)active_pid);
-                active_pid       = -1;
-                active_base      = 0;
-                patch_installed  = false;
-                slot0_swept      = false;
-                applied_enabled  = -1;
-                last_slots_count = 0;
-                g_cr3_pid        = -1;
-            }
-            continue;
-        }
-
-        if (gta_pid != active_pid) {
-            active_pid       = gta_pid;
-            active_base      = find_eboot_base(gta_pid);
-            patch_installed  = false;
-            slot0_swept      = false;
-            applied_enabled  = -1;
-            last_slots_count = 0;
-            g_cr3_pid        = -1;
-
-            if (!active_base) {
-                active_pid = -1;
-                continue;
-            }
-
-            log_msg("detected GTA VI (%s) pid=%d eboot_base=%#llx",
-                    MANDY_TITLE_ID, (int)active_pid, (unsigned long long)active_base);
-            stagger_early_boot(active_pid, active_base);
-            if (!pid_alive(active_pid))
-                continue;
-
-            patch_installed = install_or_sync_patch(active_pid, active_base, g_cfg.enabled);
-            applied_enabled = g_cfg.enabled;
-            (void)mem_read(active_pid, active_base + MANDY_SLOTS_COUNT_RVA,
-                           &last_slots_count, sizeof(last_slots_count));
-            if (last_slots_count > 0) {
-                /* Check if Slot 0 was already loaded during hot-attach */
-                uint64_t sptr = 0;
-                struct rage_item_slot s0;
-                if (mem_read(active_pid, active_base + MANDY_SLOTS_PTR_RVA, &sptr, sizeof(sptr)) == 0 &&
-                    valid_user_ptr(sptr) && mem_read(active_pid, sptr, &s0, sizeof(s0)) == 0 &&
-                    s0.is_loaded == 1u && s0.items_count >= 1000u) {
-                    slot0_swept = true;
-                }
-            }
-            continue;
-        }
-
-        if (!patch_installed)
-            continue;
-
-        /* Live config toggle (enabled=1 <-> enabled=0), initial Slot 0 ready sweep, or newly streamed #kit slot sweep */
-        uint32_t cur_slots_count = 0;
-        (void)mem_read(active_pid, active_base + MANDY_SLOTS_COUNT_RVA,
-                       &cur_slots_count, sizeof(cur_slots_count));
-
-        if (!slot0_swept && cur_slots_count >= 1u) {
-            uint64_t sptr = 0;
-            struct rage_item_slot s0;
-            if (mem_read(active_pid, active_base + MANDY_SLOTS_PTR_RVA, &sptr, sizeof(sptr)) == 0 &&
-                valid_user_ptr(sptr) && mem_read(active_pid, sptr, &s0, sizeof(s0)) == 0 &&
-                s0.is_loaded == 1u && s0.items_count >= 1000u) {
-                uint32_t seen = 0;
-                int swept = sweep_wardrobe_slots(active_pid, active_base, g_cfg.enabled != 0, &seen);
-                slot0_swept      = true;
-                last_slots_count = cur_slots_count;
-                log_msg("catalog Slot 0 ready (%u items) -> swept %d field(s) across %u slot(s)",
-                        s0.items_count, swept, seen);
-            }
-        }
-
-        if (g_cfg.enabled != applied_enabled) {
-            uint32_t en_u32 = g_cfg.enabled ? 1u : 0u;
-            if (mem_write_verified(active_pid,
-                                   active_base + MANDY_BSS_RVA + offsetof(struct mandy_bss_block, enabled),
-                                   &en_u32, sizeof(en_u32), "bss_toggle") == 0) {
-                uint32_t seen = 0;
-                int swept = sweep_wardrobe_slots(active_pid, active_base, g_cfg.enabled != 0, &seen);
-                applied_enabled  = g_cfg.enabled;
-                last_slots_count = cur_slots_count;
-                log_msg("live config toggle -> enabled=%d (swept %d field(s) across %u slots)",
-                        applied_enabled, swept, seen);
-                send_notify("%s", applied_enabled ? "Enabled live" : "Disabled live (stock Lucia restored)");
-            }
-        } else if (slot0_swept && cur_slots_count != last_slots_count && cur_slots_count > 0) {
-            uint32_t seen = 0;
-            int swept = sweep_wardrobe_slots(active_pid, active_base, g_cfg.enabled != 0, &seen);
-            last_slots_count = cur_slots_count;
-            if (swept > 0) {
-                log_msg("slot-count change (%u slots) -> swept %d field(s)", seen, swept);
-            }
-        }
+        body_http_dispatch(fds + 1, now_ms(), &api);
     }
 
-    if (stop_unhook && patch_installed && active_pid > 0 && active_base != 0) {
-        unhook_and_restore_game(active_pid, active_base);
-    } else if (quiet_takeover) {
+    (void)body_http_listen(0);
+    if (game.installed && game.pid > 0 && pid_alive(game.pid)) {
+        g_cfg.body_enabled = 0;
+        sample_body();
+        unsigned pending = body.scale[0].active + body.scale[1].active;
+        for (unsigned i = 0; i < BODY_COUNT; ++i)
+            pending += body.fine[i][0].active + body.fine[i][1].active;
+        if (pending)
+            log_msg("WARNING: skipped %u unresolved body values on stop (%s/%s)",
+                    pending, body.status.ped_state, body.status.last_status);
+        if (!takeover)
+            unhook_and_restore_game(game.pid, game.base);
+    }
+    if (takeover) {
         log_msg("yielding UDP lock %d to newer mandy-face-only instance", MANDY_LOCK_PORT);
-    }
-
-    close(lock_sock);
-    if (stop_unhook) {
+    } else {
         (void)unlink(MANDY_PID_PATH);
         (void)unlink(MANDY_STOP_PATH);
         log_msg("CLEAN UNHOOK & EXIT COMPLETE");
     }
+    close(lock_sock);
     return 0;
 }
