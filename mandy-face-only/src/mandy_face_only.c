@@ -54,6 +54,10 @@ static struct daemon_cfg g_cfg;
 static uint64_t g_dmap = 0;
 static uint64_t g_cr3  = 0;
 static pid_t    g_cr3_pid = -1;
+static bool     g_game_paused = false;
+static uint64_t g_resume_settle_until = 0;
+static time_t   g_last_wall_s = 0;
+static uint64_t g_last_mono_ms = 0;
 
 static void log_msg(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void log_msg(const char *fmt, ...) {
@@ -227,7 +231,9 @@ static void reload_config(bool first_load) {
 /* -------------------------------------------------------------------------
  * Process & Memory Access (mdbg primary + kernel direct-map fallback)
  * ------------------------------------------------------------------------- */
-static bool pid_alive(pid_t pid) {
+static bool pid_status(pid_t pid, bool *out_suspended, bool require_eboot) {
+    if (out_suspended)
+        *out_suspended = false;
     if (pid <= 0)
         return false;
     int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, (int)pid};
@@ -238,7 +244,34 @@ static bool pid_alive(pid_t pid) {
     size_t len = sizeof(u);
     if (sysctl(mib, 4, u.raw, &len, NULL, 0) != 0 || len < sizeof(u.kp))
         return false;
-    return u.kp.ki_pid == pid && u.kp.ki_stat != 5 /* SZOMB */;
+    if (u.kp.ki_pid != pid || u.kp.ki_stat == 5 /* SZOMB */)
+        return false;
+    if (require_eboot && strstr(u.kp.ki_comm, "eboot") == NULL)
+        return false;
+    if (out_suspended)
+        *out_suspended = (u.kp.ki_stat == 4 /* SSTOP */) || ((u.kp.ki_flag & 0xE0000 /* P_STOPPED */) != 0);
+    return true;
+}
+
+static bool pid_alive(pid_t pid) {
+    return pid_status(pid, NULL, false);
+}
+
+static void check_rest_clock_jump(uint64_t now) {
+    time_t wall = time(NULL);
+    if (g_last_wall_s > 0 && g_last_mono_ms > 0) {
+        int64_t wall_d = (int64_t)(wall - g_last_wall_s);
+        int64_t mono_d = (int64_t)((now >= g_last_mono_ms ? now - g_last_mono_ms : 0) / 1000u);
+        if (wall_d - mono_d > 5 || wall_d > 15) {
+            g_cr3_pid = -1;
+            if (now + 5000u > g_resume_settle_until)
+                g_resume_settle_until = now + 5000u;
+            log_msg("Rest Mode clock jump detected (wall+%lld s, mono+%lld s): settling 5 s",
+                    (long long)wall_d, (long long)mono_d);
+        }
+    }
+    g_last_wall_s = wall;
+    g_last_mono_ms = now;
 }
 
 static pid_t find_gta_pid(void) {
@@ -290,6 +323,8 @@ static uint64_t find_eboot_base(pid_t pid) {
 }
 
 static bool init_phys_cr3(pid_t pid) {
+    if (g_game_paused)
+        return false;
     if (g_cr3_pid == pid && g_cr3 != 0 && g_dmap != 0)
         return true;
     intptr_t proc = kernel_get_proc(pid);
@@ -326,6 +361,8 @@ static uint64_t virt_to_phys(uint64_t va, uint64_t *page_end_pa) {
 }
 
 static int phys_rw(pid_t pid, uint64_t va, void *buf, size_t len, bool write_mode) {
+    if (g_game_paused)
+        return -1;
     if (!init_phys_cr3(pid))
         return -1;
     uint8_t *p = (uint8_t *)buf;
@@ -350,6 +387,8 @@ static int phys_rw(pid_t pid, uint64_t va, void *buf, size_t len, bool write_mod
 }
 
 static int mem_read(pid_t pid, uint64_t va, void *dst, size_t len) {
+    if (g_game_paused)
+        return -1;
     if (mdbg_copyout(pid, (intptr_t)va, dst, len) == 0)
         return 0;
     return phys_rw(pid, va, dst, len, false);
@@ -358,6 +397,8 @@ static int mem_read(pid_t pid, uint64_t va, void *dst, size_t len) {
 /* For .text code writes, prefer direct-map phys_rw FIRST (matching vi-patch.elf) so we never
  * collide with ShadowMount+ MDBG or ps5-mvexport.elf mdbg/CoW state on the shared .text vnode page. */
 static int text_write_verified(pid_t pid, uint64_t va, const void *src, size_t len, const char *label) {
+    if (g_game_paused)
+        return -1;
     uint8_t *verify_buf = (uint8_t *)malloc(len ? len : 1);
     if (!verify_buf)
         return -1;
@@ -378,6 +419,8 @@ static int text_write_verified(pid_t pid, uint64_t va, const void *src, size_t l
 }
 
 static int mem_write_verified(pid_t pid, uint64_t va, const void *src, size_t len, const char *label) {
+    if (g_game_paused)
+        return -1;
     uint8_t *verify_buf = (uint8_t *)malloc(len ? len : 1);
     if (!verify_buf)
         return -1;
@@ -834,7 +877,7 @@ static struct {
 
 static struct body_session body;
 static int write_body_float(int pid, uint64_t address, float value) {
-    if (pid != game.pid || !game.installed || (address & 3u))
+    if (g_game_paused || pid != game.pid || !game.installed || (address & 3u))
         return -1;
     /* Use a single data write. Prefer phys_rw (matching mem_write_verified) because
      * PS5 RAGE direct-memory heap pages (0x10_xxxx_xxxx) reject mdbg_copyin;
@@ -911,6 +954,8 @@ static void sync_face(bool poll_slots) {
 }
 
 static void apply_live(void) {
+    if (g_game_paused || now_ms() < g_resume_settle_until)
+        return;
     if (game.installed) {
         if (!pid_alive(game.pid)) {
             game.installed = false;
@@ -930,19 +975,51 @@ static const struct body_http_api api = {
 /* Preserve the original 1800 ms startup stagger without sleeping through
  * HTTP, STOP or TAKEOVER. The 500 ms watcher cadence is independent of I/O. */
 static void watch_game(uint64_t now) {
-    pid_t pid = find_gta_pid();
-    if (pid <= 0)
-        pid = 0;
-    if (pid != game.pid) {
-        if (game.pid > 0)
+    check_rest_clock_jump(now);
+    if (game.pid > 0) {
+        bool suspended = false;
+        if (pid_status(game.pid, &suspended, true)) {
+            if (suspended) {
+                if (!g_game_paused) {
+                    g_game_paused = true;
+                    g_cr3_pid = -1;
+                    log_msg("GTA VI (pid=%d) suspended (SSTOP): pausing all kernel/game access",
+                            (int)game.pid);
+                }
+                return;
+            }
+            if (g_game_paused) {
+                g_game_paused = false;
+                g_cr3_pid = -1;
+                if (now + 5000u > g_resume_settle_until)
+                    g_resume_settle_until = now + 5000u;
+                log_msg("GTA VI (pid=%d) resumed: settling 5 s before kernel/game access",
+                        (int)game.pid);
+                return;
+            }
+            if (now < g_resume_settle_until)
+                return;
+        } else {
+            g_game_paused = false;
             log_msg("GTA VI (pid=%d) no longer active", (int)game.pid);
-        memset(&game, 0, sizeof(game));
-        g_cr3_pid = -1;
-        if (pid && (game.base = find_eboot_base(pid)) != 0) {
-            game.pid = pid;
-            game.install_at = now + 1800;
-            log_msg("detected GTA VI (%s) pid=%d eboot_base=%#llx",
-                    MANDY_TITLE_ID, (int)pid, (unsigned long long)game.base);
+            memset(&game, 0, sizeof(game));
+            g_cr3_pid = -1;
+        }
+    }
+    if (now < g_resume_settle_until)
+        return;
+    if (game.pid == 0) {
+        pid_t pid = find_gta_pid();
+        if (pid > 0) {
+            bool suspended = false;
+            if (pid_status(pid, &suspended, true) && suspended)
+                return;
+            if ((game.base = find_eboot_base(pid)) != 0) {
+                game.pid = pid;
+                game.install_at = now + 1800;
+                log_msg("detected GTA VI (%s) pid=%d eboot_base=%#llx",
+                        MANDY_TITLE_ID, (int)pid, (unsigned long long)game.base);
+            }
         }
     }
     if (game.install_at && now >= game.install_at) {

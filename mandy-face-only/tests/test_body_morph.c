@@ -623,7 +623,7 @@ static void test_http(void) {
     CHECK(request("GET /api/status" HTTP_HOST "\r\n") == 200);
     CHECK(strstr(response.content_type, "application/json") && response.length == strlen(response.body));
     const char *status_keys[] = {
-        "\"version\":\"1.2.0\"", "\"face_enabled\":true", "\"body_enabled\":true", "\"body_lan\":true",
+        "\"version\":\"1.2.1\"", "\"face_enabled\":true", "\"body_enabled\":true", "\"body_lan\":true",
         "\"game_pid\":114", "\"lucia_active\":true", "\"ped_state\":\"lucia_ready\"",
         "\"model_guid\":\"0x6B13B6B43F959856\"", "\"story_key\":\"0xD058819F\"",
         "\"switch_busy\":false", "\"fullswap_conflict\":false", "\"comp_f0\":1", "\"comp_f1\":1",

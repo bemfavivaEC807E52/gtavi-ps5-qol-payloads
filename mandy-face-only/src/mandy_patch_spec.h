@@ -5,7 +5,7 @@
 
 /* Target title & binary layout (Grand Theft Auto VI PS5 PPSA38500 v01.002.001) */
 #define MANDY_TITLE_ID             "PPSA38500"
-#define MANDY_PATCH_VERSION        "1.2.0"
+#define MANDY_PATCH_VERSION        "1.2.1"
 
 /* Dedicated console paths & loopback lock port (zero collision with VI-Patch 47991 / mvexport 45941) */
 #define MANDY_DATA_DIR             "/data/mandy-face"
